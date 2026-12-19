@@ -79,11 +79,18 @@ public sealed class ExportService(OntologyWriter w, ProjectAccess access, Narrat
             occurrences.AddRange(order.Select(id => ((Scene?)scenes[id], (NarrativeItemDto?)null)));
         }
 
-        // Latest content per scene.
+        // Latest content per scene: match each scene's own LatestRevisionId explicitly.
         var placedScenes = occurrences.Where(o => o.Scene is not null).Select(o => o.Scene!).DistinctBy(s => s.Id).ToList();
         var revKeys = placedScenes.Where(s => s.LatestRevisionId is not null).Select(s => s.LatestRevisionId!.Value).Distinct().ToList();
-        var revs = await Db.SceneRevisions.AsNoTracking().Where(r => revKeys.Contains(r.ScreenplayRevisionId)).ToListAsync(ct);
-        var content = revs.GroupBy(r => r.SceneId).ToDictionary(g => g.Key, g => g.First());
+        var revs = revKeys.Count == 0
+            ? []
+            : await Db.SceneRevisions.AsNoTracking().Where(r => revKeys.Contains(r.ScreenplayRevisionId)).ToListAsync(ct);
+        var revByPair = revs.GroupBy(r => (r.ScreenplayRevisionId, r.SceneId))
+            .ToDictionary(g => g.Key, g => g.OrderBy(r => r.Ordinal).First());
+        var content = new Dictionary<Guid, SceneRevision>();
+        foreach (var sc in placedScenes)
+            if (sc.LatestRevisionId is { } rid && revByPair.TryGetValue((rid, sc.Id), out var sr))
+                content[sc.Id] = sr;
 
         // Sequence names for outline sections.
         var sequences = await Db.Sequences.AsNoTracking().Where(s => s.ProjectId == projectId).ToDictionaryAsync(s => s.Id, s => s.Title, ct);

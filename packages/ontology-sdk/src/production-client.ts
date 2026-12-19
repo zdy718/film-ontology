@@ -16,6 +16,7 @@ export class FilmOsClient extends CoreClient {
   draftFountainUrl = (pid: string, id: string, markers = true) => `${this.p(pid)}/script-drafts/${id}/fountain?markers=${markers}`;
   draftFountain = async (pid: string, id: string, markers = true) => {
     const res = await fetch(this.url(this.draftFountainUrl(pid, id, markers)), { headers: this.authHeaders() });
+    if (!res.ok) throw await this.parseError(res);
     return res.text();
   };
 
@@ -61,6 +62,7 @@ export class FilmOsClient extends CoreClient {
   deallocate = (pid: string, requirementId: string, allocationId: string) =>
     this.request<P.Requirement>("DELETE", `${this.p(pid)}/requirements/${requirementId}/allocations/${allocationId}`);
   breakdown = (pid: string) => this.request<P.BreakdownScene[]>("GET", `${this.p(pid)}/breakdown`);
+  breakdownCsvUrl = (pid: string) => `${this.p(pid)}/breakdown.csv`;
   availability = (pid: string, resourceId?: string) => this.request<P.Availability[]>("GET", `${this.p(pid)}/availability`, undefined, { resourceId });
   addAvailability = (pid: string, body: { resourceId: string; startDate: string; endDate: string; status: P.Availability["status"]; reason?: string }) =>
     this.request<P.Availability>("POST", `${this.p(pid)}/availability`, body);
@@ -68,6 +70,7 @@ export class FilmOsClient extends CoreClient {
 
   schedules = (pid: string) => this.request<P.ScheduleSummary[]>("GET", `${this.p(pid)}/schedules`);
   schedule = (pid: string, id: string) => this.request<P.Stripboard>("GET", `${this.p(pid)}/schedules/${id}`);
+  scheduleCsvUrl = (pid: string, id: string) => `${this.p(pid)}/schedules/${id}/export.csv`;
   createSchedule = (pid: string, body: { label: string; notes?: string; workdayMinutes?: number; startDate?: string; days?: number; skipWeekends?: boolean }) =>
     this.request<P.Stripboard>("POST", `${this.p(pid)}/schedules`, body);
   updateSchedule = (pid: string, id: string, body: { label?: string; notes?: string; workdayMinutes?: number; state?: P.ScheduleSummary["state"]; expectedVersion?: number }) =>
@@ -107,12 +110,16 @@ export class FilmOsClient extends CoreClient {
 
   // ---- Set Operations ----
   takes = (pid: string, q?: { shotId?: string; sceneId?: string; dayId?: string }) => this.request<P.Take[]>("GET", `${this.p(pid)}/takes`, undefined, q);
+  takesCsvUrl = (pid: string, dayId?: string) => `${this.p(pid)}/takes.csv${dayId ? `?dayId=${encodeURIComponent(dayId)}` : ""}`;
   logTake = (pid: string, body: P.TakeInput) => this.request<P.Take>("POST", `${this.p(pid)}/takes`, body);
   updateTake = (pid: string, id: string, body: P.TakeInput) => this.request<P.Take>("PATCH", `${this.p(pid)}/takes/${id}`, body);
   continuity = (pid: string, sceneId?: string) => this.request<P.ContinuityNote[]>("GET", `${this.p(pid)}/continuity`, undefined, { sceneId });
   addContinuity = (pid: string, body: { sceneId: string; shotId?: string; takeId?: string; category?: P.ContinuityCategory; text: string; imageUrl?: string }) =>
     this.request<P.ContinuityNote>("POST", `${this.p(pid)}/continuity`, body);
+  updateContinuity = (pid: string, id: string, body: { category?: P.ContinuityCategory; text?: string; imageUrl?: string; expectedVersion?: number }) =>
+    this.request<P.ContinuityNote>("PATCH", `${this.p(pid)}/continuity/${id}`, body);
   dailyReport = (pid: string, dayId: string) => this.request<P.DailyReport>("GET", `${this.p(pid)}/shooting-days/${dayId}/daily-report`);
+  dailyReportCsvUrl = (pid: string, dayId: string) => `${this.p(pid)}/shooting-days/${dayId}/daily-report.csv`;
   saveDailyReport = (pid: string, dayId: string, body: P.DailyReportInput) => this.request<P.DailyReport>("PUT", `${this.p(pid)}/shooting-days/${dayId}/daily-report`, body);
   progress = (pid: string, scheduleId: string) => this.request<P.ProductionProgress>("GET", `${this.p(pid)}/schedules/${scheduleId}/progress`);
 
@@ -127,7 +134,7 @@ export class FilmOsClient extends CoreClient {
   reviewNotes = (pid: string, q?: { assetId?: string; sequenceId?: string }) => this.request<P.ReviewNote[]>("GET", `${this.p(pid)}/review-notes`, undefined, q);
   addReviewNote = (pid: string, body: { assetId?: string; sequenceId?: string; inFrame?: number; outFrame?: number; text: string; category?: string }) =>
     this.request<P.ReviewNote>("POST", `${this.p(pid)}/review-notes`, body);
-  updateReviewNote = (pid: string, id: string, body: { text?: string; category?: string; status?: P.ReviewNote["status"]; expectedVersion?: number }) =>
+  updateReviewNote = (pid: string, id: string, body: { text?: string; category?: string; status?: P.ReviewNote["status"]; inFrame?: number; outFrame?: number; expectedVersion?: number }) =>
     this.request<P.ReviewNote>("PATCH", `${this.p(pid)}/review-notes/${id}`, body);
   postTasks = (pid: string) => this.request<P.PostTask[]>("GET", `${this.p(pid)}/post-tasks`);
   addPostTask = (pid: string, body: Partial<Omit<P.PostTask, "id" | "version" | "overdue" | "sceneNumber" | "shotNumber">>) => this.request<P.PostTask>("POST", `${this.p(pid)}/post-tasks`, body);
@@ -146,6 +153,7 @@ export class FilmOsClient extends CoreClient {
   /** Downloads a CSV or text endpoint with auth headers (plain links cannot carry X-FilmOS-User). */
   download = async (path: string, fileName: string) => {
     const res = await fetch(this.url(path), { headers: this.authHeaders() });
+    if (!res.ok) throw await this.parseError(res);
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

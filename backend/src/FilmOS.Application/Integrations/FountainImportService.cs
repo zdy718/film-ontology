@@ -4,6 +4,7 @@ using System.Text.Json;
 using FilmOS.Application.Common;
 using FilmOS.Application.Narrative;
 using FilmOS.Infrastructure.Persistence;
+using FilmOS.Infrastructure.Storage;
 using FilmOS.Integrations.Connectors;
 using FilmOS.Integrations.Fountain;
 using FilmOS.Integrations.Identity;
@@ -31,7 +32,7 @@ public sealed record ImportResult(ImportRunDto Run, IReadOnlyList<ImportSceneOut
 /// External round-trip ingestion (spec §35–36):
 /// raw artifact vault → normalize → identity reconciliation → validate → commit (objects + provenance + outbox) atomically.
 /// </summary>
-public sealed class FountainImportService(OntologyWriter w, ProjectAccess access, RequestContext ctx, RelationService relations, Idempotency idempotency)
+public sealed class FountainImportService(OntologyWriter w, IProjectAuthorizer access, RequestContext ctx, RelationService relations, Idempotency idempotency, IArtifactStore artifacts)
 {
     public const string MappingVersion = "fountain-mapping/0.1.0";
     private FilmOsDbContext Db => w.Db;
@@ -58,7 +59,7 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
         await using var tx = Db.Database.CurrentTransaction is null ? await Db.Database.BeginTransactionAsync(ct) : null;
 
         // INT-05: an identical artifact is a no-op that points at the original run.
-        var existingArtifact = await Db.SourceArtifacts.AsNoTracking().FirstOrDefaultAsync(a => a.ProjectId == projectId && a.Sha256 == sha, ct);
+        var existingArtifact = await artifacts.FindByShaAsync(projectId, sha, ct);
         if (existingArtifact is not null)
         {
             var prior = await Db.ImportRuns.AsNoTracking()
@@ -87,18 +88,7 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
             return new ImportResult(ToDto(dup, existingArtifact.FileName, sha), [], [], true);
         }
 
-        var artifact = new SourceArtifact
-        {
-            ProjectId = projectId,
-            Sha256 = sha,
-            MediaType = "text/x-fountain",
-            FileName = safeName,
-            SizeBytes = content.Length,
-            Content = content,
-            UploadedBy = ctx.UserId,
-            ReceivedAt = w.Now,
-        };
-        Db.SourceArtifacts.Add(artifact);
+        var artifact = await artifacts.StageAsync(projectId, sha, "text/x-fountain", safeName, content, ctx.UserId, ct);
         var run = new ImportRun
         {
             ProjectId = projectId,
@@ -187,7 +177,8 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
         });
         run.ScreenplayRevisionId = revision.Id;
 
-        var characterMap = await EnsureCharactersAsync(projectId, script.Scenes.SelectMany(s => s.Characters).Distinct().ToList(), ct);
+        var createdCharacters = new HashSet<Guid>();
+        var characterMap = await EnsureCharactersAsync(projectId, script.Scenes.SelectMany(s => s.Characters).Distinct().ToList(), createdCharacters, ct);
         var existingFeatures = (await Db.Relations.AsNoTracking()
             .Where(r => r.ProjectId == projectId && r.Type == RelationTypes.Features && r.Status == RelationStatus.Asserted)
             .Select(r => new { r.SourceId, r.TargetId }).ToListAsync(ct)).Select(x => (x.SourceId, x.TargetId)).ToHashSet();
@@ -278,7 +269,7 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
                     relations.Stage(projectId, RelationTypes.Features, scene.Id, ObjectType.Scene, charId, ObjectType.Character, RelationStrength.Strict, Origin.Import, null);
             }
 
-            await UpsertBindingAsync(projectId, connection.Id, ExternalProjectKey(script, safeName), scene.Id, sha, src.Fingerprint, ct);
+            await UpsertBindingAsync(projectId, connection.Id, ExternalProjectKey(script, safeName), SourceExternalId(src), scene.Id, sha, src.Fingerprint, ct);
             Db.Provenance.Add(new ObjectProvenance
             {
                 ProjectId = projectId,
@@ -315,7 +306,7 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
                 diagnostics.Add(new { line = 0, severity = "Info", code = "scene_missing_from_source", message = $"Scene {id} is not in this file. It was kept (not retired); retire it explicitly if it was cut." });
         }
         counts["missing"] = missing.Count;
-        counts["charactersCreated"] = _createdCharacters.Count;
+        counts["charactersCreated"] = createdCharacters.Count;
 
         // Narrative presentation mirroring the script order.
         if (options.CreateNarrativeVersion && placementOrder.Count > 0)
@@ -331,8 +322,6 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
         if (tx is not null) await tx.CommitAsync(ct);
         return new ImportResult(ToDto(run, safeName, sha), outcomes, missing, false);
     }
-
-    private readonly HashSet<Guid> _createdCharacters = [];
 
     public async Task<IReadOnlyList<ImportRunDto>> ListRunsAsync(Guid projectId, CancellationToken ct)
     {
@@ -428,7 +417,7 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
         return result;
     }
 
-    private async Task<Dictionary<string, Guid>> EnsureCharactersAsync(Guid projectId, List<string> names, CancellationToken ct)
+    private async Task<Dictionary<string, Guid>> EnsureCharactersAsync(Guid projectId, List<string> names, HashSet<Guid> createdCharacters, CancellationToken ct)
     {
         var existing = await Db.Characters.Where(c => c.ProjectId == projectId).ToListAsync(ct);
         var map = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -441,7 +430,7 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
         {
             if (map.ContainsKey(name)) continue;
             var c = w.Register(new Character { ProjectId = projectId, Name = ToDisplayName(name) });
-            _createdCharacters.Add(c.Id);
+            createdCharacters.Add(c.Id);
             map[name] = c.Id;
             w.Emit("CharacterCreated", projectId, c.Id, c.Version, new { origin = "import" });
         }
@@ -471,21 +460,36 @@ public sealed class FountainImportService(OntologyWriter w, ProjectAccess access
         return target.Id;
     }
 
-    private async Task UpsertBindingAsync(Guid projectId, Guid connectionId, string externalProjectKey, Guid sceneId, string sha, string fingerprint, CancellationToken ct)
+    private static string SourceExternalId(ExtractedScene src)
     {
-        var externalId = sceneId.ToString();
+        var raw = !string.IsNullOrWhiteSpace(src.SceneNumber)
+            ? $"fountain:num:{src.SceneNumber.Trim()}"
+            : $"fountain:ord:{src.Ordinal}:{SceneExtractor.NormalizeHeading(src.Heading)}";
+        return raw.Length > 280 ? raw[..280] : raw;
+    }
+
+    private async Task UpsertBindingAsync(Guid projectId, Guid connectionId, string externalProjectKey, string externalId, Guid sceneId, string sha, string fingerprint, CancellationToken ct)
+    {
+        // Prefer an existing binding for this canonical scene in the same source project, so renumbered/renamed scenes stay bound.
         var binding = await Db.ExternalBindings.FirstOrDefaultAsync(b => b.ConnectionId == connectionId && b.ExternalProjectKey == externalProjectKey &&
-            b.ObjectType == ObjectType.Scene && b.ExternalId == externalId, ct)
-            ?? Db.ExternalBindings.Local.FirstOrDefault(b => b.ConnectionId == connectionId && b.ExternalProjectKey == externalProjectKey && b.ExternalId == externalId);
+            b.ObjectType == ObjectType.Scene && b.CanonicalId == sceneId, ct)
+            ?? Db.ExternalBindings.Local.FirstOrDefault(b => b.ConnectionId == connectionId && b.ExternalProjectKey == externalProjectKey && b.ObjectType == ObjectType.Scene && b.CanonicalId == sceneId);
         if (binding is null)
         {
+            // Ensure the source-native external key does not collide with an existing binding for another scene.
+            var key = externalId;
+            var collision = await Db.ExternalBindings.AnyAsync(b => b.ConnectionId == connectionId && b.ExternalProjectKey == externalProjectKey &&
+                                b.ObjectType == ObjectType.Scene && b.ExternalId == key, ct)
+                            || Db.ExternalBindings.Local.Any(b => b.ConnectionId == connectionId && b.ExternalProjectKey == externalProjectKey &&
+                                b.ObjectType == ObjectType.Scene && b.ExternalId == key);
+            if (collision) key = $"{externalId}#{sceneId.ToString("N")[..8]}";
             Db.ExternalBindings.Add(new ExternalObjectBinding
             {
                 ProjectId = projectId,
                 ConnectionId = connectionId,
                 ExternalProjectKey = externalProjectKey,
                 ObjectType = ObjectType.Scene,
-                ExternalId = externalId,
+                ExternalId = key,
                 CanonicalId = sceneId,
                 SourceRevision = sha[..12],
                 LastSeenHash = fingerprint,

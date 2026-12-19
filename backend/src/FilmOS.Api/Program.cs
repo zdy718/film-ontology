@@ -13,6 +13,10 @@ var connectionString = builder.Configuration.GetConnectionString("FilmOS")
 builder.Services.AddFilmOsInfrastructure(connectionString, o =>
 {
     o.Enabled = builder.Configuration.GetValue("Outbox:Enabled", true);
+}, s =>
+{
+    s.Provider = builder.Configuration.GetValue("Storage:Provider", "Postgres") ?? "Postgres";
+    s.RootPath = builder.Configuration.GetValue<string?>("Storage:RootPath");
 });
 builder.Services.AddFilmOsApplication();
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -24,9 +28,13 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:3000", "http://localhost:3001"])
+    .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [
+        "http://localhost:3000", "http://localhost:3001", "http://localhost:3002",
+        "http://localhost:3003", "http://localhost:3004", "http://localhost:3005",
+        "http://localhost:3006", "http://localhost:3007", "http://localhost:3008",
+    ])
     .AllowAnyHeader().AllowAnyMethod()
-    .WithExposedHeaders("X-Correlation-Id")));
+    .WithExposedHeaders("X-Correlation-Id", "ETag")));
 builder.Services.AddHealthChecks().AddDbContextCheck<FilmOsDbContext>("database");
 
 var app = builder.Build();
@@ -44,7 +52,7 @@ app.UseMiddleware<RequestContextMiddleware>();
 app.MapOpenApi();
 app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Ok(new { service = "Film OS ontology engine", openapi = "/openapi/v1.json", health = "/health" }));
-app.MapFilmOsEndpoints();
+app.MapFilmOsEndpoints(app.Environment.IsDevelopment());
 
 app.Run();
 

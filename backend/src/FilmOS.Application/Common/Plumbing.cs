@@ -19,8 +19,18 @@ public sealed class RequestContext
 
 public sealed class UnauthenticatedException() : DomainException("unauthenticated", "Authentication is required.");
 
+/// <summary>Authorization abstraction (ADR-0005, spec §25). Replacing authentication leaves authorization untouched.</summary>
+public interface IProjectAuthorizer
+{
+    Task<ProjectRole> RequireAsync(Guid projectId, ProjectRole minimum, CancellationToken ct = default);
+    Task<ProjectRole> ReadAsync(Guid projectId, CancellationToken ct = default);
+    Task<ProjectRole> WriteAsync(Guid projectId, CancellationToken ct = default);
+    bool CanViewRestrictedFields(ProjectRole role);
+    bool CanAccessFinance(ProjectRole role);
+}
+
 /// <summary>Server-side authorization on every object and action (spec §25). Non-members get 404.</summary>
-public sealed class ProjectAccess(FilmOsDbContext db, RequestContext ctx)
+public sealed class ProjectAccess(FilmOsDbContext db, RequestContext ctx) : IProjectAuthorizer
 {
     private readonly Dictionary<Guid, ProjectRole?> _cache = [];
 
@@ -42,6 +52,8 @@ public sealed class ProjectAccess(FilmOsDbContext db, RequestContext ctx)
 
     public Task<ProjectRole> ReadAsync(Guid projectId, CancellationToken ct = default) => RequireAsync(projectId, ProjectRole.Viewer, ct);
     public Task<ProjectRole> WriteAsync(Guid projectId, CancellationToken ct = default) => RequireAsync(projectId, ProjectRole.Editor, ct);
+    public bool CanViewRestrictedFields(ProjectRole role) => role >= ProjectRole.Editor;
+    public bool CanAccessFinance(ProjectRole role) => role >= ProjectRole.Editor;
 }
 
 /// <summary>Writes ontology objects, audit and outbox rows into the same unit of work (ADR-0004).</summary>

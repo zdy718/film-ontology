@@ -39,8 +39,8 @@ export function CompareView() {
                   return (
                     <tr key={i} className={table.row}>
                       <td className={table.td}>{p.label}{p.orderA == null && <span className="ml-2 text-[11px] text-ok">added</span>}{p.orderB == null && <span className="ml-2 text-[11px] text-danger">removed</span>}{moved && <span className="ml-2 text-[11px] text-warn">moved</span>}</td>
-                      <td className={table.num}>{p.orderA != null ? p.orderA + 1 : "—"}</td>
-                      <td className={cx(table.num, moved && "text-warn")}>{p.orderB != null ? p.orderB + 1 : "—"}</td>
+                      <td className={table.num}>{p.orderA != null ? p.orderA : "—"}</td>
+                      <td className={cx(table.num, moved && "text-warn")}>{p.orderB != null ? p.orderB : "—"}</td>
                       <td className={table.num}>{p.framesA != null ? `${Math.round(p.framesA / fps)}s` : "—"}</td>
                       <td className={cx(table.num, p.framesA != null && p.framesB != null && p.framesA !== p.framesB && "text-warn")}>{p.framesB != null ? `${Math.round(p.framesB / fps)}s` : "—"}</td>
                     </tr>

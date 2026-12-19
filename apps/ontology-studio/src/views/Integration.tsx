@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { client, type ReconciliationCase } from "@filmos/ontology-sdk";
+import { client, downloadJson, type ReconciliationCase } from "@filmos/ontology-sdk";
 import { Badge, Button, EmptyState, ErrorBanner, PageHeader, formatTime, useAsync } from "@filmos/design-system";
 import { useStudio } from "../context";
 
 /** Integration center plus reconciliation inbox (spec §38). An external-only production can import here without any authoring app. */
 export function IntegrationView() {
   const { pid, project, revision, changed, inspect } = useStudio();
+  const connectorTypes = useAsync(() => client.connectorTypes(), []);
+  const connections = useAsync(() => client.connections(pid), [pid, revision]);
   const runs = useAsync(() => client.importRuns(pid), [pid, revision]);
   const cases = useAsync(() => client.reconciliationCases(pid), [pid, revision]);
   const scenes = useAsync(() => client.scenes(pid, true), [pid, revision]);
@@ -21,18 +23,77 @@ export function IntegrationView() {
 
   return (
     <div>
-      <PageHeader title="Integration center" description="Connections, import runs and identity decisions. Connectors start read-only; nothing is written back to external tools." />
+      <PageHeader title="Integration center" description="Live connector manifests, active project connections, import runs and identity decisions. Connectors start read-only; nothing is written back to external tools."
+        actions={
+          <Button onClick={() => downloadJson("integration-report.json", {
+            connectorTypes: connectorTypes.data ?? [],
+            connections: connections.data ?? [],
+            importRuns: runs.data ?? [],
+            reconciliationCases: cases.data ?? [],
+          })}>Export JSON</Button>
+        } />
       <div className="space-y-6 p-6">
-        <ErrorBanner error={error ?? runs.error ?? cases.error} onDismiss={() => setError(null)} />
+        <ErrorBanner error={error ?? connectorTypes.error ?? connections.error ?? runs.error ?? cases.error} onDismiss={() => setError(null)} />
+
         <section className="space-y-2">
-          <h2 className="section-label">Connectors</h2>
-          <table className="w-full max-w-3xl overflow-hidden rounded-lg border border-line bg-surface text-sm">
-            <thead className="bg-sunken text-left text-xs text-ink-muted"><tr><th className="px-3 py-2">Connector</th><th className="px-3 py-2">Mode</th><th className="px-3 py-2">Capabilities</th><th className="px-3 py-2">Status</th></tr></thead>
+          <h2 className="section-label">Active project connections</h2>
+          {(connections.data ?? []).length === 0 ? (
+            <p className="text-sm text-ink-muted">No external connections have run on this project yet. Import a screenplay below to initialize a Fountain connection.</p>
+          ) : (
+            <table className="w-full overflow-hidden rounded-lg border border-line bg-surface text-sm">
+              <thead className="bg-sunken text-left text-xs text-ink-muted">
+                <tr>
+                  <th className="px-3 py-2">Connection</th>
+                  <th className="px-3 py-2">Connector</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2 text-right">Runs</th>
+                  <th className="px-3 py-2 text-right">Bound objects</th>
+                  <th className="px-3 py-2">Last sync</th>
+                </tr>
+              </thead>
+              <tbody>
+                {connections.data!.map((c) => (
+                  <tr key={c.id} className="border-t border-line">
+                    <td className="px-3 py-2 font-medium">{c.name}</td>
+                    <td className="px-3 py-2 font-mono text-xs">{c.connectorType} <span className="text-ink-muted">v{c.connectorVersion}</span></td>
+                    <td className="px-3 py-2"><Badge tone={c.status === "Enabled" ? "ok" : "neutral"}>{c.status.toLowerCase()}</Badge></td>
+                    <td className="px-3 py-2 text-right tabular-nums">{c.runCount}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{c.boundObjects}</td>
+                    <td className="px-3 py-2 text-xs">
+                      {c.lastRunAt ? (
+                        <><Badge tone={c.lastRunStatus === "Succeeded" ? "ok" : c.lastRunStatus === "Failed" ? "danger" : "neutral"}>{c.lastRunStatus ?? "—"}</Badge> {formatTime(c.lastRunAt)}</>
+                      ) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="section-label">Registered connector types</h2>
+          <table className="w-full overflow-hidden rounded-lg border border-line bg-surface text-sm">
+            <thead className="bg-sunken text-left text-xs text-ink-muted">
+              <tr>
+                <th className="px-3 py-2">Connector</th>
+                <th className="px-3 py-2">Type / version</th>
+                <th className="px-3 py-2">Capabilities</th>
+                <th className="px-3 py-2 text-right">Field mappings</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr className="border-t border-line"><td className="px-3 py-2">Fountain files</td><td className="px-3 py-2">Manual file</td><td className="px-3 py-2">import · export · identity manifest</td><td className="px-3 py-2"><Badge tone="ok">available</Badge></td></tr>
-              {["Final Draft (FDX)", "OpenTimelineIO", "CSV schedules and budgets"].map((n) => (
-                <tr key={n} className="border-t border-line text-ink-muted"><td className="px-3 py-2">{n}</td><td className="px-3 py-2">Manual file</td><td className="px-3 py-2">—</td><td className="px-3 py-2"><Badge>planned (P1)</Badge></td></tr>
+              {(connectorTypes.data ?? []).map((ct) => (
+                <tr key={ct.type} className="border-t border-line">
+                  <td className="px-3 py-2 font-medium">{ct.name}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{ct.type} <span className="text-ink-muted">v{ct.version}</span></td>
+                  <td className="px-3 py-2 text-xs">{ct.capabilities.join(" · ") || "—"}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{ct.fieldMappings.length}</td>
+                </tr>
               ))}
+              {(connectorTypes.data ?? []).length === 0 && (
+                <tr><td className="px-3 py-2 text-ink-muted" colSpan={4}>No connector types registered.</td></tr>
+              )}
             </tbody>
           </table>
         </section>

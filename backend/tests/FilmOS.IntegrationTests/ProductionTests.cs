@@ -49,7 +49,7 @@ public class ProductionTests(FilmOsFactory f)
 
         var allScenes = (await u.Get($"/api/projects/{pid}/scenes")).A();
         Assert.Equal(4, allScenes.Count); // no duplicates of existing scenes
-        Assert.Contains(allScenes, s => s!.Id() == newId && s.S("heading") == "EXT. HARBOR - NIGHT");
+        Assert.Contains(allScenes, s => s!.Id() == newId && s!.S("heading") == "EXT. HARBOR - NIGHT");
         // Published text is what every product reads back: scene detail and page lengths both follow the new revision.
         var scene1 = await u.Get($"/api/projects/{pid}/scenes/{ids[0]}");
         Assert.Contains(scene1.A("blocks"), b => b!.S("text") == "A new beat of action.");
@@ -58,7 +58,7 @@ public class ProductionTests(FilmOsFactory f)
         var after = (await u.Get($"/api/projects/{pid}/breakdown")).A();
         Assert.All(after, b => Assert.True(b!["pageEighths"]!.GetValue<int>() > 0));
         var revisions = (await u.Get($"/api/projects/{pid}/screenplay-revisions")).A();
-        Assert.Contains(revisions, r => r!.S("label") == "Blue revision" && r.S("origin") == "Native");
+        Assert.Contains(revisions, r => r!.S("label") == "Blue revision" && r!.S("origin") == "Native");
 
         // The new revision feeds the existing impact analysis.
         var impact = await u.Post($"/api/projects/{pid}/actions/preview-revision-impact", new { revisionId = pub.G("revisionId") });
@@ -85,7 +85,7 @@ public class ProductionTests(FilmOsFactory f)
         var day2 = days[1]!.Id();
 
         board = await u.Post($"/api/projects/{pid}/schedules/{sid}/works", new { sceneId = ids[0], shootingDayId = day2, estimatedMinutes = 300, locationResourceId = loc.Id() });
-        Assert.Contains(board.A("issues"), i => i!.S("code") == "resource_unavailable" && i.S("severity") == "error");
+        Assert.Contains(board.A("issues"), i => i!.S("code") == "resource_unavailable" && i!.S("severity") == "error");
         var strip = board.A("days")[1]!.A("strips")[0]!;
         Assert.Single(strip.A("cast"));
         Assert.Equal("Sam Rivera", board.A("cast").First(c => c!.S("character") == "Elias")!.S("performer"));

@@ -71,7 +71,7 @@ export function BudgetPicker() {
   );
 }
 
-function CreateBudget({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+export function CreateBudget({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const { pid } = useProduct();
   const schedules = useAsync(() => client.schedules(pid), [pid]);
   const act = useAction();

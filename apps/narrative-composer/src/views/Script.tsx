@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { client, type FountainExport, type ImportResult, type ReconciliationCase } from "@filmos/ontology-sdk";
+import { client, downloadJson, type FountainExport, type ImportResult, type ReconciliationCase } from "@filmos/ontology-sdk";
 import { Badge, Button, EmptyState, ErrorBanner, Field, PageHeader, Select, formatTime, useAnnounce, useAsync } from "@filmos/design-system";
 import { useComposer } from "../context";
 
@@ -166,7 +166,7 @@ function RunHistory({ runs }: { runs: { id: string; status: string; fileName: st
 }
 
 function ExportPanel() {
-  const { pid, versionId, revision } = useComposer();
+  const { pid, project, versionId, revision } = useComposer();
   const announce = useAnnounce();
   const versions = useAsync(() => client.versions(pid), [pid, revision]);
   const [vid, setVid] = useState<string>(versionId ?? "");
@@ -178,7 +178,7 @@ function ExportPanel() {
 
   return (
     <section className="space-y-3" aria-labelledby="exp-h">
-      <h2 id="exp-h" className="section-label">Export Fountain</h2>
+      <h2 id="exp-h" className="section-label">Export Fountain &amp; Narrative JSON</h2>
       <div className="space-y-3 rounded-lg border border-line bg-surface p-4">
         <Field label="Order">
           <Select value={vid} onChange={(e) => { setVid(e.target.value); setPreview(null); }}>
@@ -193,7 +193,7 @@ function ExportPanel() {
           </Select>
         </Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={markers} onChange={(e) => setMarkers(e.target.checked)} /> Include identity markers as Fountain notes</label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button onClick={async () => { try { setPreview(await client.exportPreview(pid, req)); } catch (e) { setError(e); } }}>Preview fidelity</Button>
           <Button variant="primary" onClick={async () => {
             try {
@@ -204,6 +204,13 @@ function ExportPanel() {
               setPreview(r);
             } catch (e) { setError(e); }
           }}>Export .fountain + manifest</Button>
+          <Button onClick={async () => {
+            try {
+              const payload = await client.exportProject(pid);
+              downloadJson(`${project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "project"}-narrative.json`, payload);
+              announce("Exported portable narrative JSON");
+            } catch (e) { setError(e); }
+          }}>Export portable JSON</Button>
         </div>
         <ErrorBanner error={error ?? versions.error} onDismiss={() => setError(null)} />
       </div>

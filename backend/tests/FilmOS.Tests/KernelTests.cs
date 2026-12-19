@@ -187,4 +187,89 @@ public class ImpactAnalyzerTests
         Assert.Equal(2, report.Impacted.Count);
         Assert.DoesNotContain(report.Impacted, i => i.ObjectId == a);
     }
+
+    [Fact]
+    public async Task Same_depth_higher_severity_path_is_not_shadowed_by_lower_severity_edge()
+    {
+        // Bug #6: Visiting a lower-severity path at the same BFS depth must not prevent a higher-severity path from upgrading the result.
+        var scene = Guid.NewGuid();
+        var req = Guid.NewGuid();
+        var customRules = new[]
+        {
+            new ImpactRule("weak.rule", ObjectType.Scene, "WEAK_LINK", TraversalDirection.Outgoing, ImpactClass.Informational, 0.50, "weak link"),
+            new ImpactRule("strong.rule", ObjectType.Scene, RelationTypes.Requires, TraversalDirection.Outgoing, ImpactClass.DefinitelyStale, 0.92, "setting changed", new HashSet<string> { "setting" }, ImpactClass.PotentiallyAffected),
+        };
+        // Intentionally order the weaker edge FIRST.
+        var edges = new List<ImpactEdge>
+        {
+            new(Guid.NewGuid(), "WEAK_LINK", scene, req, ObjectType.Scene, ObjectType.Requirement),
+            new(Guid.NewGuid(), RelationTypes.Requires, scene, req, ObjectType.Scene, ObjectType.Requirement),
+        };
+        var report = await new ImpactAnalyzer(customRules).AnalyzeAsync(
+            new Dictionary<Guid, ObjectType> { [scene] = ObjectType.Scene },
+            new HashSet<string> { "setting" },
+            (f, _) => Task.FromResult<IReadOnlyList<ImpactEdge>>(edges.Where(e => f.Contains(e.SourceId) || f.Contains(e.TargetId)).ToList()));
+
+        var item = Assert.Single(report.Impacted);
+        Assert.Equal(ImpactClass.DefinitelyStale, item.Class);
+        Assert.Equal("strong.rule", item.Path.Single().RuleId);
+        Assert.Equal(0.92, item.Confidence, 2);
+    }
+
+    [Fact]
+    public async Task Per_object_changed_fields_isolate_escalation_between_scenes()
+    {
+        // Bug #5: Setting change on sceneA must NOT escalate sceneB's requirement when sceneB only changed dialogue.
+        var sceneA = Guid.NewGuid();
+        var sceneB = Guid.NewGuid();
+        var reqA = Guid.NewGuid();
+        var reqB = Guid.NewGuid();
+        var edges = new List<ImpactEdge>
+        {
+            new(Guid.NewGuid(), RelationTypes.Requires, sceneA, reqA, ObjectType.Scene, ObjectType.Requirement),
+            new(Guid.NewGuid(), RelationTypes.Requires, sceneB, reqB, ObjectType.Scene, ObjectType.Requirement),
+        };
+        var changed = new Dictionary<Guid, (ObjectType Type, IReadOnlySet<string> ChangedFields)>
+        {
+            [sceneA] = (ObjectType.Scene, new HashSet<string> { "setting" }),
+            [sceneB] = (ObjectType.Scene, new HashSet<string> { "blocks" }),
+        };
+        var report = await new ImpactAnalyzer(DefaultImpactRules.All).AnalyzeAsync(
+            changed,
+            (f, _) => Task.FromResult<IReadOnlyList<ImpactEdge>>(edges.Where(e => f.Contains(e.SourceId) || f.Contains(e.TargetId)).ToList()));
+
+        var byId = report.Impacted.ToDictionary(i => i.ObjectId);
+        Assert.Equal(ImpactClass.DefinitelyStale, byId[reqA].Class);
+        Assert.Equal(ImpactClass.PotentiallyAffected, byId[reqB].Class);
+    }
+
+    [Fact]
+    public async Task Default_impact_rules_have_no_dead_depicts_clip_rules_and_propagate_to_clips_and_resources()
+    {
+        // Bug #8: DEPICTS incoming on Scene/Shot was unreachable; ClipUses reaches Clip cleanly.
+        Assert.DoesNotContain(DefaultImpactRules.All, r =>
+            r.RelationType == RelationTypes.Depicts &&
+            r.Direction == TraversalDirection.Incoming &&
+            (r.FromType == ObjectType.Scene || r.FromType == ObjectType.Shot));
+        Assert.Contains(DefaultImpactRules.All, r => r.RuleId == "scene.clip" && r.RelationType == DefaultImpactRules.ClipUses);
+        Assert.Contains(DefaultImpactRules.All, r => r.RuleId == "shot.clip" && r.RelationType == DefaultImpactRules.ClipUses);
+        Assert.Contains(DefaultImpactRules.All, r => r.RuleId == "resource.fulfills");
+        Assert.Contains(DefaultImpactRules.All, r => r.RuleId == "resource.plays");
+
+        var scene = Guid.NewGuid();
+        var clip = Guid.NewGuid();
+        var edges = new List<ImpactEdge>
+        {
+            new(Guid.NewGuid(), DefaultImpactRules.ClipUses, clip, scene, ObjectType.Clip, ObjectType.Scene),
+        };
+        var report = await new ImpactAnalyzer(DefaultImpactRules.All).AnalyzeAsync(
+            new Dictionary<Guid, ObjectType> { [scene] = ObjectType.Scene },
+            new HashSet<string> { "heading" },
+            (f, _) => Task.FromResult<IReadOnlyList<ImpactEdge>>(edges.Where(e => f.Contains(e.SourceId) || f.Contains(e.TargetId)).ToList()));
+
+        var item = Assert.Single(report.Impacted);
+        Assert.Equal(clip, item.ObjectId);
+        Assert.Equal(ObjectType.Clip, item.ObjectType);
+        Assert.Equal("scene.clip", item.Path.Single().RuleId);
+    }
 }

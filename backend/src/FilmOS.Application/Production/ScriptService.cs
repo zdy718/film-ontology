@@ -25,6 +25,11 @@ public sealed record PublishResult(Guid RevisionId, string Label, IReadOnlyList<
 
 public sealed record ResetDraftRequest(Guid? RevisionId, long? ExpectedVersion);
 
+public sealed record RevisionSceneDto(Guid SceneId, int Ordinal, string Heading, IReadOnlyList<ScriptBlock> Blocks, IReadOnlyList<string> Characters, string Fingerprint, int PageEighths);
+
+public sealed record ScreenplayRevisionDetailDto(Guid Id, string Label, string Origin, int SceneCount, Guid? ParentId, string Checksum,
+    IReadOnlyDictionary<string, string> TitlePage, DateTimeOffset CreatedAt, IReadOnlyList<RevisionSceneDto> Scenes);
+
 /// <summary>
 /// Screenwriter (spec §10): typed blocks, continuous draft save, explicit publication of immutable revisions.
 /// Scene identity is the draft scene's UUID: headings and numbers stay labels.
@@ -102,6 +107,19 @@ public sealed class ScriptService(OntologyWriter w, ProjectAccess access, Reques
         await access.ReadAsync(projectId, ct);
         var draft = await VisibleAsync(projectId, id, ct);
         return Write(draft, markers);
+    }
+
+    public async Task<ScreenplayRevisionDetailDto> GetRevisionAsync(Guid projectId, Guid revisionId, CancellationToken ct)
+    {
+        await access.ReadAsync(projectId, ct);
+        var rev = await Db.ScreenplayRevisions.AsNoTracking().FirstOrDefaultAsync(r => r.ProjectId == projectId && r.Id == revisionId, ct)
+                  ?? throw new NotFoundException("Screenplay revision", revisionId);
+        var scenes = await Db.SceneRevisions.AsNoTracking()
+            .Where(r => r.ScreenplayRevisionId == revisionId)
+            .OrderBy(r => r.Ordinal)
+            .ToListAsync(ct);
+        var sceneDtos = scenes.Select(s => new RevisionSceneDto(s.SceneId, s.Ordinal, s.Heading, s.Blocks, s.Characters, s.Fingerprint, ScriptMetrics.PageEighths(s.Blocks))).ToList();
+        return new ScreenplayRevisionDetailDto(rev.Id, rev.Label, rev.Origin.ToString(), rev.SceneCount, rev.ParentId, rev.Checksum, rev.TitlePage, rev.CreatedAt, sceneDtos);
     }
 
     /// <summary>Publish a named immutable revision plus a change summary: new, modified, moved, unchanged and retired scenes.</summary>

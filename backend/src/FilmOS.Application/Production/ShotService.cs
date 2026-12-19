@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using FilmOS.Application.Common;
 using FilmOS.Application.Narrative;
@@ -25,8 +26,10 @@ internal static class ProjectQuery
             sb.AppendJoin(',', row.Select(v =>
             {
                 var s = v?.ToString() ?? "";
-                // Neutralise spreadsheet formula injection, then quote.
-                if (s.Length > 0 && "=+-@".Contains(s[0])) s = "'" + s;
+                // Neutralise spreadsheet formula injection while preserving valid negative numeric literals (e.g. -500.00).
+                var isNegativeNumber = s.Length > 1 && s[0] == '-' &&
+                    decimal.TryParse(s, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _);
+                if (s.Length > 0 && "=+-@".Contains(s[0]) && !isNegativeNumber) s = "'" + s;
                 return s.Contains('"') || s.Contains(',') || s.Contains('\n') ? $"\"{s.Replace("\"", "\"\"")}\"" : s;
             }));
             sb.Append("\r\n");
@@ -160,8 +163,9 @@ public sealed class ShotService(OntologyWriter w, ProjectAccess access, Relation
             .Select(s => new { s.Id, Rev = s.LatestRevisionId!.Value }).ToListAsync(ct);
         // Scene.LatestRevisionId names the screenplay revision; the scene's text is the SceneRevision row for (that revision, scene).
         var revIds = latest.Select(l => l.Rev).Distinct().ToList();
-        var blocks = (await db.SceneRevisions.AsNoTracking().Where(r => revIds.Contains(r.ScreenplayRevisionId)).Select(r => new { r.ScreenplayRevisionId, r.SceneId, r.Blocks }).ToListAsync(ct))
-            .ToDictionary(r => (r.ScreenplayRevisionId, r.SceneId), r => r.Blocks);
+        var blocks = (await db.SceneRevisions.AsNoTracking().Where(r => revIds.Contains(r.ScreenplayRevisionId)).Select(r => new { r.ScreenplayRevisionId, r.SceneId, r.Ordinal, r.Blocks }).ToListAsync(ct))
+            .GroupBy(r => (r.ScreenplayRevisionId, r.SceneId))
+            .ToDictionary(g => g.Key, g => g.OrderBy(r => r.Ordinal).First().Blocks);
         return latest.Where(l => blocks.ContainsKey((l.Rev, l.Id))).ToDictionary(l => l.Id, l => ScriptMetrics.PageEighths(blocks[(l.Rev, l.Id)]));
     }
 
@@ -172,13 +176,25 @@ public sealed class ShotService(OntologyWriter w, ProjectAccess access, Relation
         return (int.TryParse(digits, out var n) ? n : int.MaxValue, sceneNumber[digits.Length..]);
     }
 
+    private static readonly Dictionary<string, string> CanonicalSizes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["EWS"] = "EWS", ["WS"] = "WS", ["MWS"] = "MWS", ["MS"] = "MS", ["MCU"] = "MCU",
+        ["CU"] = "CU", ["ECU"] = "ECU", ["Insert"] = "Insert", ["2-shot"] = "2-shot", ["OTS"] = "OTS", ["POV"] = "POV",
+    };
+
+    private static string? NormalizeSize(string s)
+    {
+        var t = Trim(s, 16);
+        return t is null ? null : CanonicalSizes.TryGetValue(t, out var canonical) ? canonical : t;
+    }
+
     private static void Apply(Shot shot, UpsertShotRequest req)
     {
-        if (req.Size is not null) shot.Size = Trim(req.Size, 16)?.ToUpperInvariant();
+        if (req.Size is not null) shot.Size = NormalizeSize(req.Size);
         if (req.Angle is not null) shot.Angle = Trim(req.Angle, 64);
         if (req.Movement is not null) shot.Movement = Trim(req.Movement, 64);
         if (req.Lens is not null) shot.Lens = Trim(req.Lens, 32);
-        if (req.Purpose is not null) shot.Purpose = Trim(req.Purpose, 32)?.ToLowerInvariant();
+        if (req.Purpose is not null) shot.Purpose = Guard.Optional(req.Purpose, "purpose", 32);
         if (req.Subjects is not null) shot.Subjects = req.Subjects.Select(s => s.Trim()).Where(s => s.Length > 0).Distinct().Take(30).ToList();
         if (req.EstimatedSetupMinutes is { } m) shot.EstimatedSetupMinutes = m >= 0 ? m : throw new DomainValidationException("invalid_setup", "Setup minutes cannot be negative.");
         if (req.EstimatedDurationSeconds is { } d) shot.EstimatedDurationSeconds = d >= 0 ? d : throw new DomainValidationException("invalid_duration", "Duration cannot be negative.");

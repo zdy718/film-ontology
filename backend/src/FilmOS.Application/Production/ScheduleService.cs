@@ -490,6 +490,53 @@ public sealed class ScheduleService(OntologyWriter w, ProjectAccess access, Plan
         }
         foreach (var dup in data.Days.GroupBy(d => (d.Date, d.Unit)).Where(g => g.Count() > 1))
             issues.Add(new("warning", "duplicate_day", $"{dup.Count()} shooting days share {dup.Key.Date:yyyy-MM-dd} for the {dup.Key.Unit} unit.", dup.First().Id, null, null, null));
+
+        // Cross-unit exclusive-resource double-booking on the same calendar date (spec §20).
+        foreach (var sameDate in data.Days.GroupBy(d => d.Date).Where(g => g.Count() > 1))
+        {
+            var seenOnDate = new Dictionary<Guid, (ShootingDay Day, Guid SceneId)>();
+            foreach (var d in sameDate)
+            {
+                var dayResources = new Dictionary<Guid, Guid>();
+                foreach (var w in data.Works.Where(x => x.ShootingDayId == d.Id))
+                {
+                    foreach (var rid in data.ResourcesForScene(w.SceneId)) dayResources.TryAdd(rid, w.SceneId);
+                    if (w.LocationResourceId is { } loc) dayResources.TryAdd(loc, w.SceneId);
+                }
+                foreach (var (rid, sceneId) in dayResources)
+                {
+                    if (seenOnDate.TryGetValue(rid, out var prev) && prev.Day.Id != d.Id)
+                    {
+                        var name = data.Resources.GetValueOrDefault(rid)?.Name ?? "A resource";
+                        issues.Add(new("error", "resource_double_booked",
+                            $"{sameDate.Key:MMM d}: {name} is double-booked across {prev.Day.Unit} (Day {prev.Day.DayNumber}) and {d.Unit} (Day {d.DayNumber}).",
+                            d.Id, null, sceneId, rid));
+                    }
+                    else seenOnDate[rid] = (d, sceneId);
+                }
+            }
+        }
+
+        // Turnaround / rest-window check between consecutive shooting days on the same unit (< 10 hours).
+        foreach (var unitGroup in data.Days.GroupBy(d => d.Unit))
+        {
+            var ordered = unitGroup.OrderBy(d => d.Date).ThenBy(d => d.DayNumber).ToList();
+            for (var i = 0; i + 1 < ordered.Count; i++)
+            {
+                var cur = ordered[i];
+                var nxt = ordered[i + 1];
+                if (nxt.Date != cur.Date.AddDays(1)) continue;
+                if (cur.CallTime is not { } curCall || cur.WrapTime is not { } curWrap || nxt.CallTime is not { } nxtCall) continue;
+                var curEndDt = cur.Date.ToDateTime(curWrap);
+                if (curWrap < curCall) curEndDt = curEndDt.AddDays(1);
+                var nxtStartDt = nxt.Date.ToDateTime(nxtCall);
+                var restMinutes = (int)(nxtStartDt - curEndDt).TotalMinutes;
+                if (restMinutes < 600)
+                    issues.Add(new("warning", "short_turnaround",
+                        $"Turnaround between Day {cur.DayNumber} wrap ({curWrap:HH:mm}) and Day {nxt.DayNumber} call ({nxtCall:HH:mm}) is {restMinutes / 60.0:0.#}h (< 10h).",
+                        nxt.Id, null, null, null));
+            }
+        }
         foreach (var g in data.Works.GroupBy(x => x.SceneId).Where(g => g.Count() > 1 && g.Count(x => x.Status != WorkStatus.Partial && x.Status != WorkStatus.NotShot) > 1))
         {
             var sc = data.Scenes.GetValueOrDefault(g.Key);
@@ -519,6 +566,26 @@ public sealed class ScheduleService(OntologyWriter w, ProjectAccess access, Plan
                 issues.Add(new("warning", "night_exterior_before_dark", $"Day {d.DayNumber}: exterior night scene {sc.SceneNumber} but wrap ({wrap:HH:mm}) is before dark (sunset {sunset}).", d.Id, x.Id, x.SceneId, null));
         }
         return issues.OrderBy(i => i.Severity switch { "error" => 0, "warning" => 1, _ => 2 }).ToList();
+    }
+
+    public async Task<string> ExportCsvAsync(Guid projectId, Guid scheduleId, CancellationToken ct)
+    {
+        var board = await BoardAsync(projectId, scheduleId, ct);
+        var rows = new List<IEnumerable<object?>>
+        {
+            new object?[] { "Day", "Date", "Unit", "Call", "Wrap", "Scene", "Heading", "Setting", "Time", "Pages", "Est. Min", "Cast #", "Location", "Status", "Note" },
+        };
+        foreach (var d in board.Days)
+        {
+            if (d.Strips.Count == 0)
+                rows.Add(new object?[] { d.DayNumber, d.Date.ToString("yyyy-MM-dd"), d.Unit, d.CallTime?.ToString("HH:mm"), d.WrapTime?.ToString("HH:mm"), "", "(empty day)", "", "", "0/8", 0, "", "", "", d.Notes });
+            foreach (var st in d.Strips)
+                rows.Add(new object?[] { d.DayNumber, d.Date.ToString("yyyy-MM-dd"), d.Unit, d.CallTime?.ToString("HH:mm"), d.WrapTime?.ToString("HH:mm"),
+                    st.SceneNumber, st.Heading ?? st.Title, st.Setting, st.TimeOfDay, st.Pages, st.EstimatedMinutes, string.Join(" ", st.Cast), st.Location ?? st.StoryLocation, st.Status, st.Note });
+        }
+        foreach (var u in board.Unscheduled)
+            rows.Add(new object?[] { "Unscheduled", "", "", "", "", u.SceneNumber, u.Heading ?? u.Title, u.Setting, u.TimeOfDay, u.Pages, "", string.Join(" ", u.Cast), "", "Unscheduled", "" });
+        return ProjectQuery.Csv(rows);
     }
 
     private async Task<ScheduleSummaryDto> SummaryAsync(ScheduleVersion s, CancellationToken ct)

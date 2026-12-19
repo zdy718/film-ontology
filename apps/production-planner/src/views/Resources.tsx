@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { client, type Resource, type ResourceCategory, type ResourceInput } from "@filmos/ontology-sdk";
+import { client, downloadCsv, type Resource, type ResourceCategory, type ResourceInput } from "@filmos/ontology-sdk";
 import { Badge, Button, Drawer, EmptyState, ErrorBanner, Field, PageHeader, Select, TextArea, TextInput, Tabs, formatDate, money, table, useAction, useAsync, useProduct } from "@filmos/design-system";
 import { CATEGORIES } from "./Breakdown";
 
@@ -15,7 +15,17 @@ export function ResourcesView() {
   return (
     <div>
       <PageHeader title="Resources" description="Cast, crew, locations and equipment. Contact details and rates are visible only to editors and owners."
-        actions={canEdit && <Button variant="primary" onClick={() => setEditing("new")}>Add resource</Button>} />
+        actions={
+          <>
+            {rows.length > 0 && (
+              <Button size="sm" onClick={() => downloadCsv("resources.csv", [
+                ["Name", "Category", "Department", "Role", "Character", "Address", "Rate", "Unit", "Currency", "Status", "Notes"],
+                ...rows.map((r) => [r.name, r.category, r.department, r.role, r.characterName, r.address, r.restrictedVisible ? r.rate : "", r.unit, r.currency, r.status, r.notes]),
+              ])}>Export CSV</Button>
+            )}
+            {canEdit && <Button variant="primary" onClick={() => setEditing("new")}>Add resource</Button>}
+          </>
+        } />
       <div className="space-y-4 p-6">
         <ErrorBanner error={data.error} />
         <Tabs label="Category" value={cat} onChange={setCat} options={[{ id: "all" as const, label: `all (${data.data?.length ?? 0})` },

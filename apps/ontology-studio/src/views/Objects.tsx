@@ -1,9 +1,22 @@
 import { useEffect, useState } from "react";
-import { client, type ObjectType } from "@filmos/ontology-sdk";
+import { client, downloadCsv, downloadJson, type ObjectType } from "@filmos/ontology-sdk";
 import { Badge, Button, EmptyState, ErrorBanner, KindTag, PageHeader, Select, TextInput, cx, formatTime, useAsync } from "@filmos/design-system";
 import { useStudio } from "../context";
 
-const TYPES: ObjectType[] = ["Idea", "StoryEvent", "Scene", "Character", "Sequence", "NarrativeVersion", "ScreenplayRevision"];
+const TYPES: ObjectType[] = [
+  "Idea",
+  "StoryEvent",
+  "Scene",
+  "Character",
+  "Sequence",
+  "NarrativeVersion",
+  "ScreenplayRevision",
+  "Requirement",
+  "Shot",
+  "Resource",
+  "Take",
+  "MediaAsset",
+];
 
 /** Object explorer (spec §38): search typed objects, inspect fields, links and source revisions. */
 export function ObjectsView() {
@@ -16,9 +29,20 @@ export function ObjectsView() {
   const detail = useAsync(() => (focus ? client.object(pid, focus) : Promise.resolve(null)), [pid, focus, revision]);
   const prov = useAsync(() => (focus ? client.provenance(pid, focus) : Promise.resolve(null)), [pid, focus, revision]);
 
+  const exportCsv = () => {
+    const rows = (list.data ?? []).map((o) => [o.id, o.type, o.title, o.subtitle ?? "", o.status ?? "", o.retired ? "Yes" : "No", o.updatedAt]);
+    downloadCsv("ontology-objects.csv", [["ID", "Type", "Title", "Subtitle", "Status", "Retired", "Updated At"], ...rows]);
+  };
+
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="Object explorer" description="Every canonical object, whichever tool authored it." />
+      <PageHeader title="Object explorer" description="Every canonical object, whichever tool authored it."
+        actions={
+          <>
+            <Button onClick={exportCsv} disabled={!list.data?.length}>Export CSV</Button>
+            <Button onClick={() => downloadJson("ontology-objects.json", list.data ?? [])} disabled={!list.data?.length}>Export JSON</Button>
+          </>
+        } />
       <div className="grid min-h-0 flex-1 gap-0 lg:grid-cols-[minmax(320px,420px)_1fr]">
         <div className="flex min-h-0 flex-col border-r border-line">
           <div className="flex gap-2 border-b border-line p-3">
@@ -49,13 +73,16 @@ export function ObjectsView() {
               <ErrorBanner error={detail.error} />
               {detail.data && (
                 <div className="space-y-6">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <KindTag kind={detail.data.summary.type === "StoryEvent" ? "event" : detail.data.summary.type.toLowerCase()} />
                       <h2 className="text-[22px] font-medium tracking-[-0.02em]">{detail.data.summary.title}</h2>
                       <p className="font-mono text-xs text-ink-faint">{detail.data.summary.id}</p>
                     </div>
-                    <Button onClick={() => explore(detail.data!.summary.id)}>Explore relationships →</Button>
+                    <div className="flex gap-2">
+                      <Button onClick={() => downloadJson(`object-${detail.data!.summary.id.slice(0, 8)}.json`, { ...detail.data, provenance: prov.data })}>Export JSON</Button>
+                      <Button onClick={() => explore(detail.data!.summary.id)}>Explore relationships →</Button>
+                    </div>
                   </div>
 
                   <section>
@@ -81,7 +108,7 @@ export function ObjectsView() {
                     <h3 className="section-label mb-3">Provenance</h3>
                     {prov.data?.origin === "native" ? <p className="text-sm text-ink-muted">Authored natively; there is no external source evidence.</p> : (
                       <table className="w-full overflow-hidden rounded-lg border border-line bg-surface text-xs">
-                        <thead className="bg-sunken text-left text-ink-muted"><tr><th className="px-3 py-2">When</th><th className="px-3 py-2">Source</th><th className="px-3 py-2">SHA-256</th><th className="px-3 py-2">Match</th><th className="px-3 py-2">Fields</th><th className="px-3 py-2">Versions</th></tr></thead>
+                        <thead className="bg-sunken text-left text-xs text-ink-muted"><tr><th className="px-3 py-2">When</th><th className="px-3 py-2">Source</th><th className="px-3 py-2">SHA-256</th><th className="px-3 py-2">Match</th><th className="px-3 py-2">Fields</th><th className="px-3 py-2">Versions</th></tr></thead>
                         <tbody>
                           {(prov.data?.records ?? []).map((r) => (
                             <tr key={r.id} className="border-t border-line align-top">

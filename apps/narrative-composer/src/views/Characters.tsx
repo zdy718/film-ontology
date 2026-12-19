@@ -31,7 +31,10 @@ export function CharactersView() {
                   className={cx("w-full rounded-lg border bg-surface p-3 text-left", selection?.id === c.id ? "border-accent ring-1 ring-accent" : "border-line")}>
                   <KindTag kind="character" />
                   <p className="font-medium">{c.name}</p>
-                  {c.description && <p className="line-clamp-2 text-sm text-ink-muted">{c.description}</p>}
+                  {c.aliases.length > 0 && <p className="text-xs text-ink-faint">aka {c.aliases.join(", ")}</p>}
+                  {c.description && <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{c.description}</p>}
+                  {c.motivation && <p className="mt-1 truncate text-xs text-ink-muted"><span className="text-ink-faint">drive:</span> {c.motivation}</p>}
+                  {c.arc && <p className="truncate text-xs text-ink-muted"><span className="text-ink-faint">arc:</span> {c.arc}</p>}
                 </button>
               </li>
             ))}

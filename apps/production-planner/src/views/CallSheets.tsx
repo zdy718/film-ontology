@@ -5,9 +5,11 @@ import { Badge, Button, EmptyState, ErrorBanner, PageHeader, SceneNo, Select, Te
 export function CallSheetsView() {
   const { pid, revision, param, go, canEdit } = useProduct();
   const schedules = useAsync(() => client.schedules(pid), [pid, revision]);
-  const sid = schedules.data?.find((s) => s.state === "Locked")?.id ?? schedules.data?.[0]?.id;
+  const storedSid = sessionStorage.getItem(`planner.schedule.${pid}`);
+  const [selectedSid, setSelectedSid] = useState<string>("");
+  const sid = selectedSid || (schedules.data?.some((s) => s.id === storedSid) ? storedSid : null) || schedules.data?.find((s) => s.state === "Locked")?.id || schedules.data?.[0]?.id;
   const board = useAsync(() => (sid ? client.schedule(pid, sid) : Promise.resolve(null)), [pid, sid, revision]);
-  const dayId = param ?? board.data?.days[0]?.id ?? null;
+  const dayId = (param && board.data?.days.some((d) => d.id === param) ? param : null) ?? board.data?.days[0]?.id ?? null;
   const preview = useAsync(() => (dayId ? client.callSheet(pid, dayId) : Promise.resolve(null)), [pid, dayId, revision]);
   const revs = useAsync(() => (dayId ? client.callSheets(pid, dayId) : Promise.resolve([])), [pid, dayId, revision]);
   const [showRev, setShowRev] = useState<string | null>(null);
@@ -19,20 +21,25 @@ export function CallSheetsView() {
     <div>
       <PageHeader title="Call sheets" description="Generated from the stripboard, breakdown and resources. Issued revisions are immutable; personal contact details are never included."
         actions={
-          <>
-            <Select aria-label="Shooting day" className="w-64" value={dayId ?? ""} onChange={(e) => { setShowRev(null); go("callsheets", e.target.value); }}>
+          <div className="no-print flex flex-wrap items-center gap-2">
+            {schedules.data && schedules.data.length > 1 && (
+              <Select aria-label="Schedule" className="w-52" value={sid ?? ""} onChange={(e) => { setSelectedSid(e.target.value); sessionStorage.setItem(`planner.schedule.${pid}`, e.target.value); setShowRev(null); go("callsheets", null); }}>
+                {schedules.data.map((s) => <option key={s.id} value={s.id}>{s.label} ({s.state.toLowerCase()})</option>)}
+              </Select>
+            )}
+            <Select aria-label="Shooting day" className="w-60" value={dayId ?? ""} onChange={(e) => { setShowRev(null); go("callsheets", e.target.value); }}>
               {board.data?.days.map((d) => <option key={d.id} value={d.id}>Day {d.dayNumber} · {formatDate(d.date, "long")}{d.latestCallSheet ? ` · r${d.latestCallSheet}` : ""}</option>)}
             </Select>
-            <Button size="sm" onClick={() => window.print()}>Print</Button>
-          </>
+            <Button size="sm" variant="primary" onClick={() => window.print()}>Print / PDF</Button>
+          </div>
         } />
-      <div className="grid gap-6 p-6 xl:grid-cols-[1fr_18rem]">
+      <div className="grid gap-6 p-6 xl:grid-cols-[1fr_18rem] print:block print:p-0">
         <div className="min-w-0 space-y-4">
           <ErrorBanner error={act.error ?? preview.error} onDismiss={act.clear} />
-          {showRev && <p className="text-xs text-ink-muted">Viewing an issued revision. <button className="underline underline-offset-4" onClick={() => setShowRev(null)}>Back to live preview</button></p>}
+          {showRev && <p className="no-print text-xs text-ink-muted">Viewing an issued revision. <button type="button" className="underline underline-offset-4" onClick={() => setShowRev(null)}>Back to live preview</button></p>}
           {shown && <Sheet sheet={shown} />}
         </div>
-        <aside className="space-y-4">
+        <aside className="no-print space-y-4">
           {canEdit && dayId && (
             <section className="border border-line p-4">
               <h2 className="section-label mb-2">Issue</h2>
@@ -66,7 +73,7 @@ export function CallSheetsView() {
 function Sheet({ sheet }: { sheet: CallSheet }) {
   return (
     <article className="border border-line">
-      <header className="grid gap-4 border-b border-line p-5 sm:grid-cols-3">
+      <div className="grid gap-4 border-b border-line p-5 sm:grid-cols-3">
         <div>
           <p className="section-label">{sheet.project}</p>
           <h2 className="mt-1 text-[20px] tracking-[-0.02em]">Day {sheet.dayNumber} of {sheet.totalDays}</h2>
@@ -82,7 +89,7 @@ function Sheet({ sheet }: { sheet: CallSheet }) {
           <p>{sheet.weather ?? "Weather: not recorded"}</p>
           <p className="mt-1">Pages: {sheet.totalPages}</p>
         </div>
-      </header>
+      </div>
       {sheet.warnings.length > 0 && (
         <div className="border-b border-line bg-warn-soft px-5 py-2 text-[12px] text-warn">{sheet.warnings.map((w) => <p key={w}>⚠ {w}</p>)}</div>
       )}

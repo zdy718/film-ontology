@@ -169,8 +169,19 @@ public sealed class SetService(OntologyWriter w, ProjectAccess access, RelationS
         var completedEighths = strips.Where(s => s.Status == nameof(WorkStatus.Completed)).Sum(s => s.PageEighths) +
                                strips.Where(s => s.Status == nameof(WorkStatus.Partial)).Sum(s => s.PageEighths / 2);
         var variances = new List<string>();
-        if (report?.ActualCall is { } ac && day.CallTime is { } sc && ac > sc) variances.Add($"Call was {(int)(ac - sc).TotalMinutes} min late.");
-        if (report?.Wrap is { } wr && day.WrapTime is { } sw && wr > sw) variances.Add($"Wrapped {(int)(wr - sw).TotalMinutes} min over schedule.");
+        if (report?.ActualCall is { } ac && day.CallTime is { } sc)
+        {
+            var late = SignedMinutesDiff(sc, ac);
+            if (late > 0) variances.Add($"Call was {late} min late.");
+        }
+        if (report?.Wrap is { } wr && day.WrapTime is { } sw)
+        {
+            var anchor = day.CallTime ?? report.ActualCall;
+            var over = anchor is { } call
+                ? ElapsedMinutes(call, wr) - ElapsedMinutes(call, sw)
+                : SignedMinutesDiff(sw, wr);
+            if (over > 0) variances.Add($"Wrapped {over} min over schedule.");
+        }
         foreach (var s in strips.Where(s => s.Status is nameof(WorkStatus.NotShot) or nameof(WorkStatus.Partial)))
             variances.Add($"Scene {s.SceneNumber}: {(s.Status == nameof(WorkStatus.NotShot) ? "not shot; needs rescheduling" : "partially shot; remainder needs rescheduling")}.");
         foreach (var s in strips.Where(s => s.Status == nameof(WorkStatus.Scheduled) && s.Takes > 0))
@@ -235,6 +246,55 @@ public sealed class SetService(OntologyWriter w, ProjectAccess access, RelationS
         return new ProductionProgressDto(scheduleId, s.Label, list, total, done, works.Select(x => x.SceneId).Distinct().Count(),
             works.Where(x => x.Status == WorkStatus.Completed).Select(x => x.SceneId).Distinct().Count(), takes.Count, takes.Count(t => t.Status == TakeStatus.Circled),
             ScriptMetrics.FormatEighths(total), ScriptMetrics.FormatEighths(done));
+    }
+
+    public async Task<string> TakesCsvAsync(Guid projectId, Guid? dayId, CancellationToken ct)
+    {
+        var takes = await TakesAsync(projectId, null, null, dayId, ct);
+        var rows = new List<IEnumerable<object?>>
+        {
+            new object?[] { "Scene", "Shot", "Slate", "Take", "Camera", "Day", "Status", "Duration (s)", "Camera Roll", "Sound Roll", "Recorded At", "Notes" },
+        };
+        rows.AddRange(takes.Select(t => new object?[]
+        {
+            t.SceneNumber, t.ShotNumber, t.Slate, t.TakeNumber, t.Camera, t.DayNumber, t.Status, t.DurationSeconds,
+            t.CameraRoll, t.SoundRoll, t.RecordedAt?.ToString("HH:mm"), t.Notes,
+        }));
+        return ProjectQuery.Csv(rows);
+    }
+
+    public async Task<string> DailyReportCsvAsync(Guid projectId, Guid dayId, CancellationToken ct)
+    {
+        var dpr = await DailyReportAsync(projectId, dayId, ct);
+        var rows = new List<IEnumerable<object?>>
+        {
+            new object?[] { "Day", dpr.DayNumber, "Date", dpr.Date.ToString("yyyy-MM-dd"), "Unit", dpr.Unit, "Status", dpr.Status },
+            new object?[] { "Scheduled Call", dpr.ScheduledCall, "Actual Call", dpr.ActualCall?.ToString("HH:mm"), "First Shot", dpr.FirstShot?.ToString("HH:mm"), "Lunch", dpr.LunchStart?.ToString("HH:mm"), "Scheduled Wrap", dpr.ScheduledWrap, "Actual Wrap", dpr.Wrap?.ToString("HH:mm") },
+            new object?[] { "Scheduled Pages", dpr.ScheduledPages, "Completed Pages", dpr.CompletedPages, "Setups", dpr.Setups, "Takes", dpr.Takes, "Circled", dpr.Circled, "Recorded (s)", dpr.RecordedSeconds },
+            Array.Empty<object?>(),
+            new object?[] { "Scene", "Heading", "Pages", "Status", "Setups", "Takes", "Circled" },
+        };
+        rows.AddRange(dpr.Strips.Select(s => new object?[] { s.SceneNumber, s.Heading, s.Pages, s.Status, s.Setups, s.Takes, s.Circled }));
+        if (dpr.Variances.Count > 0)
+        {
+            rows.Add([]);
+            rows.Add(new object?[] { "Variances" });
+            rows.AddRange(dpr.Variances.Select(v => new object?[] { v }));
+        }
+        return ProjectQuery.Csv(rows);
+    }
+
+    /// <summary>Elapsed minutes from start to end, rolling across midnight when end &lt; start (overnight shoots).</summary>
+    internal static int ElapsedMinutes(TimeOnly start, TimeOnly end) =>
+        end >= start ? (int)(end - start).TotalMinutes : (int)(TimeSpan.FromHours(24) - (start - end)).TotalMinutes;
+
+    /// <summary>Signed difference (actual - scheduled) in [-720, +720] minutes so midnight rollovers stay positive.</summary>
+    internal static int SignedMinutesDiff(TimeOnly scheduled, TimeOnly actual)
+    {
+        var raw = (int)(actual - scheduled).TotalMinutes;
+        if (raw < -720) raw += 1440;
+        else if (raw > 720) raw -= 1440;
+        return raw;
     }
 
     // ---------- helpers ----------

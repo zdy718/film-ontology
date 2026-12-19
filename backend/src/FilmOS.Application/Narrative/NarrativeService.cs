@@ -258,16 +258,18 @@ public sealed class NarrativeService(OntologyWriter w, ProjectAccess access, Req
     public async Task<NarrativeVersionDetailDto> RebalanceAsync(Guid projectId, Guid versionId, CancellationToken ct)
     {
         await access.WriteAsync(projectId, ct);
+        await using var tx = Db.Database.CurrentTransaction is null ? await Db.Database.BeginTransactionAsync(ct) : null;
         var v = await EditableVersionAsync(projectId, versionId, null, ct);
         var items = await Db.NarrativeItems.Where(i => i.NarrativeVersionId == versionId).OrderBy(i => i.OrderKey).ToListAsync(ct);
         var keys = OrderKeys.EvenlySpaced(items.Count);
-        // Two phases avoid transient unique violations on (version, order_key).
+        // Two phases inside one transaction avoid transient unique violations on (version, order_key) without risking partial ~tmp state.
         for (var i = 0; i < items.Count; i++) items[i].OrderKey = "~tmp" + i.ToString("D6");
         await w.SaveAsync(ct);
         for (var i = 0; i < items.Count; i++) items[i].OrderKey = keys[i];
         Touch(v);
         w.Audit(projectId, "narrative.rebalanced", versionId, ObjectType.NarrativeVersion, new { items = items.Count });
         await w.SaveAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return await GetVersionAsync(projectId, versionId, ct);
     }
 

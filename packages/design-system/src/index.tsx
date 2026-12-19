@@ -1,8 +1,9 @@
 import {
-  createContext, useCallback, useContext, useEffect, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from "react";
 import { ApiError, client, useDevSession, type User } from "@filmos/ontology-sdk";
+import { CommandPalette, type CommandItem } from "./primitives";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -151,14 +152,25 @@ export function AnnouncerProvider({ children }: { children: ReactNode }) {
 }
 
 // ---------- Async helper ----------
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
+export function useAsync<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unknown[]) {
   const [state, setState] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    const controller = new AbortController();
     let alive = true;
     setState((s) => ({ ...s, loading: true }));
-    fn().then((data) => alive && setState({ data, loading: false }), (error) => alive && setState({ error, loading: false }));
-    return () => { alive = false; };
+    fn(controller.signal).then(
+      (data) => alive && !controller.signal.aborted && setState({ data, loading: false }),
+      (error) => {
+        if (!alive || controller.signal.aborted) return;
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setState({ error, loading: false });
+      },
+    );
+    return () => {
+      alive = false;
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
   return { ...state, reload: () => setTick((t) => t + 1) };
@@ -167,48 +179,139 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
 // ---------- Shell ----------
 export interface NavItem { id: string; label: string; shortcut?: string; badge?: ReactNode }
 
-/** Three-pane workspace (spec §7, §26): index nav, flexible main, inspector, bottom status strip. */
-export function AppShell({ product, project, nav, active, onNavigate, inspector, status, children, headerRight }: {
+/** Three-pane workspace (spec §7, §26): responsive index nav, flexible main, inspector, bottom status strip, and ⌘K command palette. */
+export function AppShell({ product, project, nav, active, onNavigate, inspector, status, children, headerRight, commands }: {
   product: string; project?: ReactNode; nav: NavItem[]; active: string; onNavigate: (id: string) => void;
-  inspector?: ReactNode; status?: ReactNode; children: ReactNode; headerRight?: ReactNode;
+  inspector?: ReactNode; status?: ReactNode; children: ReactNode; headerRight?: ReactNode; commands?: CommandItem[];
 }) {
-  const [navOpen, setNavOpen] = useState(true);
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 900);
+  const [navOpen, setNavOpen] = useState(() => (typeof window !== "undefined" ? window.innerWidth >= 900 : true));
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => {
+      const isNarrow = window.innerWidth < 900;
+      setNarrow(isNarrow);
+      if (isNarrow) setNavOpen(false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const allCommands = useMemo<CommandItem[]>(() => {
+    const navCmds: CommandItem[] = nav.map((n, i) => ({
+      id: `nav:${n.id}`,
+      group: "View",
+      label: n.label,
+      shortcut: n.shortcut ?? (i < 9 ? `Alt+${i + 1}` : undefined),
+      run: () => {
+        onNavigate(n.id);
+        if (narrow) setNavOpen(false);
+      },
+    }));
+    const shellCmds: CommandItem[] = [
+      { id: "shell:toggle-nav", group: "Workspace", label: navOpen ? "Collapse navigation" : "Expand navigation", run: () => setNavOpen((o) => !o) },
+      { id: "shell:print", group: "Export", label: "Print / Save as PDF", shortcut: "⌘P", run: () => window.print() },
+    ];
+    return [...navCmds, ...(commands ?? []), ...shellCmds];
+  }, [nav, onNavigate, narrow, navOpen, commands]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (nav[idx]) {
+          e.preventDefault();
+          onNavigate(nav[idx]!.id);
+          if (narrow) setNavOpen(false);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [nav, onNavigate, narrow]);
+
+  const navContent = (
+    <nav aria-label="Workspace" className={cx(
+      "shrink-0 overflow-y-auto border-r border-line bg-canvas px-5 py-7",
+      narrow ? "fixed inset-y-12 left-0 z-30 w-[230px] shadow-2xl" : "w-[210px]",
+    )}>
+      <p className="section-label mb-3" aria-hidden>Index</p>
+      <ul className="border-l border-line">
+        {nav.map((n, i) => {
+          const on = active === n.id;
+          return (
+            <li key={n.id}>
+              <button type="button" onClick={() => { onNavigate(n.id); if (narrow) setNavOpen(false); }} aria-current={on ? "page" : undefined}
+                aria-keyshortcuts={n.shortcut ?? (i < 9 ? `Alt+${i + 1}` : undefined)}
+                className={cx("relative flex w-full items-center gap-2.5 py-[5px] pl-3 text-left text-[13px] lowercase transition-colors",
+                  on ? "text-ink before:absolute before:-left-px before:inset-y-0 before:w-px before:bg-ink" : "text-ink-muted hover:text-ink")}>
+                <span aria-hidden className="tabular-nums text-ink-faint">{String(i + 1).padStart(2, "0")}</span>
+                <span className="flex-1 truncate">{n.label}</span>
+                {n.badge}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+
   return (
     <div className="flex h-screen flex-col bg-canvas">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-canvas focus:p-2">Skip to content</a>
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-5">
-        <IconButton label={navOpen ? "Collapse navigation" : "Expand navigation"} onClick={() => setNavOpen((o) => !o)} className="-ml-2 text-ink-faint">{navOpen ? "⟨" : "⟩"}</IconButton>
+      <a href="#main" className="no-print sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-canvas focus:p-2">Skip to content</a>
+      <header className="no-print flex min-h-12 shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-1.5">
+        <IconButton label={navOpen ? "Collapse navigation" : "Expand navigation"} aria-expanded={navOpen} onClick={() => setNavOpen((o) => !o)} className="-ml-2 text-ink-faint">{navOpen ? "⟨" : "⟩"}</IconButton>
         <span className="text-[13px] uppercase tracking-[0.08em] text-ink">{product}</span>
         {project && <><span className="text-ink-faint" aria-hidden>/</span><span className="truncate text-[13px] text-ink-muted">{project}</span></>}
-        <div className="ml-auto flex items-center gap-4 text-[12px] text-ink-muted">{headerRight}</div>
+        <div className="ml-auto flex flex-wrap items-center gap-3 text-[12px] text-ink-muted">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Open command palette"
+            className="border border-line px-2 py-0.5 text-[11px] text-ink-faint hover:border-line-strong hover:text-ink"
+          >
+            ⌘K
+          </button>
+          {inspector && narrow && (
+            <button
+              type="button"
+              onClick={() => setInspectorOpen((o) => !o)}
+              className="border border-line px-2 py-0.5 text-[11px] text-ink-muted hover:border-line-strong hover:text-ink"
+            >
+              {inspectorOpen ? "hide inspector" : "inspector"}
+            </button>
+          )}
+          {headerRight}
+        </div>
       </header>
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         {navOpen && (
-          <nav aria-label="Workspace" className="w-[210px] shrink-0 overflow-y-auto border-r border-line px-5 py-7">
-            <p className="section-label mb-3" aria-hidden>Index</p>
-            <ul className="border-l border-line">
-              {nav.map((n, i) => {
-                const on = active === n.id;
-                return (
-                  <li key={n.id}>
-                    <button type="button" onClick={() => onNavigate(n.id)} aria-current={on ? "page" : undefined}
-                      aria-keyshortcuts={n.shortcut}
-                      className={cx("relative flex w-full items-center gap-2.5 py-[5px] pl-3 text-left text-[13px] lowercase transition-colors",
-                        on ? "text-ink before:absolute before:-left-px before:inset-y-0 before:w-px before:bg-ink" : "text-ink-muted hover:text-ink")}>
-                      <span aria-hidden className="tabular-nums text-ink-faint">{String(i + 1).padStart(2, "0")}</span>
-                      <span className="flex-1 truncate">{n.label}</span>
-                      {n.badge}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+          <>
+            {narrow && <div className="no-print fixed inset-0 top-12 z-20 bg-black/50" onClick={() => setNavOpen(false)} aria-hidden />}
+            {navContent}
+          </>
         )}
         <main id="main" className="min-w-0 flex-1 overflow-y-auto">{children}</main>
-        {inspector && <aside aria-label="Inspector" className="w-[340px] shrink-0 overflow-y-auto border-l border-line">{inspector}</aside>}
+        {inspector && (!narrow || inspectorOpen) && (
+          <aside aria-label="Inspector" className={cx(
+            "no-print shrink-0 overflow-y-auto border-line bg-canvas",
+            narrow ? "max-h-[45vh] w-full border-t" : "w-[340px] border-l",
+          )}>
+            {inspector}
+          </aside>
+        )}
       </div>
-      <footer className="flex h-8 shrink-0 items-center gap-4 border-t border-line px-5 text-[11px] text-ink-faint" role="status">{status}</footer>
+      <footer className="no-print flex h-8 shrink-0 items-center gap-4 overflow-x-auto border-t border-line px-5 text-[11px] text-ink-faint" role="status">{status}</footer>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={allCommands} />
     </div>
   );
 }
@@ -331,14 +434,21 @@ export function usePreference<T extends string>(key: string, initial: T): [T, (v
 const prefSelect = "!w-auto !h-6 !border-transparent !bg-transparent !pl-1 !pr-5 !py-0 !text-[12px] text-ink-muted hover:!border-line hover:text-ink";
 
 export function AccessibilitySettings() {
+  const [theme, setTheme] = usePreference<"dark" | "light" | "high-contrast">("theme", "dark");
   const [motion, setMotion] = usePreference<"system" | "reduced">("motion", "system");
   const [density, setDensity] = usePreference<"comfortable" | "compact">("density", "comfortable");
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.motion = motion;
     document.documentElement.dataset.density = density;
-  }, [motion, density]);
+  }, [theme, motion, density]);
   return (
     <div className="flex items-center gap-2 text-xs">
+      <Select aria-label="Theme" className={prefSelect} value={theme} onChange={(e) => setTheme(e.target.value as "dark" | "light" | "high-contrast")}>
+        <option value="dark">theme: dark</option>
+        <option value="light">theme: light</option>
+        <option value="high-contrast">theme: contrast</option>
+      </Select>
       <Select aria-label="Motion" className={prefSelect} value={motion} onChange={(e) => setMotion(e.target.value as "system" | "reduced")}>
         <option value="system">motion: system</option>
         <option value="reduced">motion: reduced</option>
@@ -355,4 +465,5 @@ export const formatDuration = (s: number | null | undefined) =>
   s == null ? "—" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export const formatTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+export * from "./primitives";
 export * from "./product";

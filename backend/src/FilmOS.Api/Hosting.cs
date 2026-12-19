@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using FilmOS.Application.Common;
 using FilmOS.Ontology.Kernel;
@@ -8,8 +9,12 @@ using Npgsql;
 
 namespace FilmOS.Api;
 
-/// <summary>Development authentication (ADR-0005) plus correlation IDs (spec §28 observability).</summary>
-public sealed class RequestContextMiddleware(RequestDelegate next)
+/// <summary>
+/// Request identity, correlation IDs (spec §28) and security headers (spec §25).
+/// Development header authentication (ADR-0005) is strictly restricted to the Development environment;
+/// in non-development environments identity must come from an authenticated principal (OIDC/JWT/cookie).
+/// </summary>
+public sealed class RequestContextMiddleware(RequestDelegate next, IHostEnvironment env)
 {
     public const string UserHeader = "X-FilmOS-User";
     public const string CorrelationHeader = "X-Correlation-Id";
@@ -19,12 +24,40 @@ public sealed class RequestContextMiddleware(RequestDelegate next)
         if (http.Request.Headers.TryGetValue(CorrelationHeader, out var corr) && corr.ToString() is { Length: > 0 and <= 64 } c &&
             c.All(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_'))
             ctx.CorrelationId = c;
-        http.Response.Headers[CorrelationHeader] = ctx.CorrelationId;
+        // Register via OnStarting so headers survive ASP.NET Core ExceptionHandler response clears.
+        http.Response.OnStarting(() =>
+        {
+            http.Response.Headers[CorrelationHeader] = ctx.CorrelationId;
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers["Referrer-Policy"] = "no-referrer";
+            http.Response.Headers["X-Frame-Options"] = "DENY";
+            return Task.CompletedTask;
+        });
 
-        if (http.Request.Headers.TryGetValue(UserHeader, out var user) && Guid.TryParse(user, out var userId))
+        if (http.User.Identity?.IsAuthenticated == true)
+        {
+            var claim = http.User.FindFirstValue("filmos_user_id")
+                        ?? http.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? http.User.FindFirstValue("sub");
+            if (Guid.TryParse(claim, out var authUserId))
+                ctx.UserId = authUserId;
+        }
+        else if (env.IsDevelopment() && http.Request.Headers.TryGetValue(UserHeader, out var user) && Guid.TryParse(user, out var userId))
+        {
             ctx.UserId = userId;
+        }
 
         await next(http);
+    }
+
+    /// <summary>Parses a weak or strong numeric ETag from an If-Match header (spec §24 optimistic concurrency).</summary>
+    public static long? ParseIfMatch(HttpRequest request)
+    {
+        if (!request.Headers.TryGetValue("If-Match", out var raw)) return null;
+        var s = raw.ToString().Trim();
+        if (s.StartsWith("W/", StringComparison.OrdinalIgnoreCase)) s = s[2..].Trim();
+        s = s.Trim('"');
+        return long.TryParse(s, out var v) ? v : null;
     }
 }
 
@@ -57,7 +90,8 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problems, ILog
         http.Response.StatusCode = status;
         var pd = new ProblemDetails { Status = status, Title = title, Detail = detail, Type = $"https://filmos.dev/problems/{code}" };
         pd.Extensions["code"] = code;
-        pd.Extensions["correlationId"] = http.Response.Headers[RequestContextMiddleware.CorrelationHeader].ToString();
+        var reqCtx = http.RequestServices.GetService<RequestContext>();
+        pd.Extensions["correlationId"] = reqCtx?.CorrelationId ?? http.Response.Headers[RequestContextMiddleware.CorrelationHeader].ToString();
         if (extensions is not null)
             foreach (var (k, v) in extensions) pd.Extensions[k] = v;
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = http, ProblemDetails = pd, Exception = exception });

@@ -1,5 +1,6 @@
-import { client } from "@filmos/ontology-sdk";
-import { Badge, ErrorBanner, PageHeader, SceneNo, Select, formatDate, useAsync, useProduct } from "@filmos/design-system";
+import { useState } from "react";
+import { client, downloadJson, downloadText } from "@filmos/ontology-sdk";
+import { Badge, Button, ErrorBanner, PageHeader, SceneNo, Select, formatDate, useAsync, useProduct } from "@filmos/design-system";
 
 /** Phase 6 traceability: script → shot → take → media → cut, with gaps called out. */
 export function TraceView() {
@@ -9,13 +10,31 @@ export function TraceView() {
     .sort((a, b) => (parseInt(a.sceneNumber ?? "9999") - parseInt(b.sceneNumber ?? "9999")) || (a.sceneNumber ?? "").localeCompare(b.sceneNumber ?? ""));
   const sceneId = param ?? active[0]?.id;
   const trace = useAsync(() => (sceneId ? client.traceScene(pid, sceneId) : Promise.resolve(null)), [pid, sceneId, revision]);
+  const [otioErr, setOtioErr] = useState<unknown>(null);
   const t = trace.data;
+
+  const exportOtio = async (sequenceId: string) => {
+    setOtioErr(null);
+    try {
+      const otio = await client.exportOtio(pid, sequenceId);
+      downloadText(otio.fileName, otio.otio, "application/json; charset=utf-8");
+    } catch (e) {
+      setOtioErr(e);
+    }
+  };
+
   return (
     <div>
       <PageHeader title="Scene trace" description="Follow a scene from its revisions to shots, takes, media and editorial placement."
-        actions={<Select aria-label="Scene" className="w-72" value={sceneId ?? ""} onChange={(e) => go("trace", e.target.value)}>{active.map((s) => <option key={s.id} value={s.id}>{s.sceneNumber ?? "—"} · {s.heading ?? s.title}</option>)}</Select>} />
+        actions={
+          <>
+            <Select aria-label="Scene" className="w-72" value={sceneId ?? ""} onChange={(e) => go("trace", e.target.value)}>{active.map((s) => <option key={s.id} value={s.id}>{s.sceneNumber ?? "—"} · {s.heading ?? s.title}</option>)}</Select>
+            {t && <Button onClick={() => downloadJson(`scene-${t.sceneNumber ?? t.sceneId.slice(0, 8)}-trace.json`, t)}>Export JSON</Button>}
+            {t && <Button onClick={() => window.print()}>Print</Button>}
+          </>
+        } />
       <div className="space-y-6 p-6">
-        <ErrorBanner error={trace.error} />
+        <ErrorBanner error={trace.error ?? otioErr} onDismiss={() => setOtioErr(null)} />
         {t && (
           <>
             <div className="flex flex-wrap items-center gap-3">
@@ -51,16 +70,23 @@ export function TraceView() {
                   ))}
                 </ol>
               </section>
-              <aside className="space-y-6">
+              <section className="space-y-6">
                 <section>
                   <h2 className="section-label mb-2">Schedule</h2>
                   <ul className="space-y-1 text-[12px]">{t.schedule.map((s, i) => <li key={i}>Day {s.dayNumber} · {formatDate(s.date)} <span className="text-ink-faint">({s.schedule})</span> <Badge tone={s.status === "Completed" ? "ok" : "neutral"}>{s.status}</Badge></li>)}</ul>
                 </section>
                 <section>
                   <h2 className="section-label mb-2">In cuts</h2>
-                  <ul className="space-y-1 text-[12px]">{t.clips.map((c, i) => <li key={i}>{c.sequence} <span className="text-ink-faint">· {c.trackId} · {c.label}{c.placeholder ? " (placeholder)" : ""}</span></li>)}</ul>
+                  <ul className="space-y-1 text-[12px]">
+                    {t.clips.map((c, i) => (
+                      <li key={i} className="flex items-center justify-between gap-2">
+                        <span>{c.sequence} <span className="text-ink-faint">· {c.trackId} · {c.label}{c.placeholder ? " (placeholder)" : ""}</span></span>
+                        <button type="button" className="no-print shrink-0 text-[11px] text-accent hover:underline" onClick={() => exportOtio(c.sequenceId)}>OTIO</button>
+                      </li>
+                    ))}
+                  </ul>
                 </section>
-              </aside>
+              </section>
             </div>
           </>
         )}

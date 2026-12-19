@@ -1,18 +1,41 @@
-import { client } from "@filmos/ontology-sdk";
-import { Badge, ErrorBanner, PageHeader, formatTime, useAsync } from "@filmos/design-system";
+import { useState } from "react";
+import { client, downloadJson } from "@filmos/ontology-sdk";
+import { Badge, Button, ErrorBanner, PageHeader, formatTime, useAsync } from "@filmos/design-system";
 import { useStudio } from "../context";
 
 const ORDER = ["Idea", "StoryEvent", "Scene", "Character", "Sequence", "NarrativeVersion", "NarrativeItem", "ScreenplayRevision", "Requirement", "Shot", "Resource", "Take", "MediaAsset"];
 
 export function OverviewView() {
-  const { pid, revision } = useStudio();
+  const { pid, project, revision } = useStudio();
   const o = useAsync(() => client.overview(pid), [pid, revision]);
+  const [exportErr, setExportErr] = useState<unknown>(null);
+  const [exporting, setExporting] = useState(false);
   const d = o.data;
+
+  const exportFullProject = async () => {
+    setExporting(true);
+    setExportErr(null);
+    try {
+      const bundle = await client.exportProject(pid);
+      downloadJson(`${project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "project"}-ontology-export.json`, bundle);
+    } catch (e) {
+      setExportErr(e);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div>
-      <PageHeader title="Production overview" description="Source coverage, freshness and unresolved decisions. Absent data is reported as unknown, never as zero." />
+      <PageHeader title="Production overview" description="Source coverage, freshness and unresolved decisions. Absent data is reported as unknown, never as zero."
+        actions={
+          <>
+            {d && <Button onClick={() => downloadJson("overview.json", d)}>Export overview JSON</Button>}
+            <Button variant="primary" disabled={exporting} onClick={exportFullProject}>{exporting ? "Exporting…" : "Export full project JSON"}</Button>
+          </>
+        } />
       <div className="space-y-6 p-6">
-        <ErrorBanner error={o.error} />
+        <ErrorBanner error={o.error ?? exportErr} onDismiss={() => setExportErr(null)} />
         {d && (
           <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

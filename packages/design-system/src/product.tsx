@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { client, useDevSession, type Project } from "@filmos/ontology-sdk";
 import { AccessibilitySettings, AppShell, Badge, Button, DevLogin, ErrorBanner, ProjectPicker, cx, useAnnounce, useAsync, type NavItem } from "./index";
 
@@ -66,7 +66,7 @@ function Frame({ pid, product, views, status, headerRight, onClose }: {
   if (project.error) return <div className="p-6"><ErrorBanner error={project.error} /><Button className="mt-3" onClick={onClose}>Back</Button></div>;
   if (!project.data) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
   const state: ProductState = { pid, project: project.data, canEdit: project.data.myRole !== "Viewer", revision, changed, view, go, param };
-  const nav: NavItem[] = views.map((v) => ({ id: v.id, label: v.label, badge: v.badge?.(state) }));
+  const nav: NavItem[] = views.map((v, i) => ({ id: v.id, label: v.label, shortcut: i < 9 ? `Alt+${i + 1}` : undefined, badge: v.badge?.(state) }));
   const current = views.find((v) => v.id === view) ?? views[0]!;
   return (
     <ProductCtx.Provider value={state}>
@@ -92,13 +92,13 @@ export function useAction() {
   const ctx = useContext(ProductCtx);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const run = useCallback(async <T,>(fn: () => Promise<T>, success?: string): Promise<T | undefined> => {
+  const run = useCallback(async <T,>(fn: () => Promise<T>, success?: string, opts?: { skipRefresh?: boolean }): Promise<T | undefined> => {
     setBusy(true);
     setError(null);
     try {
       const r = await fn();
       if (success) announce(success);
-      ctx?.changed();
+      if (!opts?.skipRefresh) ctx?.changed();
       return r;
     } catch (e) {
       setError(e);
@@ -120,16 +120,40 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
   );
 }
 
-/** Underlined tab strip, consistent with the index navigation. */
+/** Underlined tab strip with roving tabIndex and ArrowLeft/ArrowRight/Home/End navigation (WCAG 2.2 AA). */
 export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: ReactNode }[]; label: string }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
     <div role="tablist" aria-label={label} className="flex flex-wrap gap-4 text-[13px]">
-      {options.map((o) => (
-        <button key={o.id} role="tab" aria-selected={value === o.id} onClick={() => onChange(o.id)}
-          className={cx("pb-1 lowercase underline-offset-[6px]", value === o.id ? "text-ink underline decoration-ink" : "text-ink-muted hover:text-ink hover:underline decoration-line-strong")}>
-          {o.label}
-        </button>
-      ))}
+      {options.map((o, idx) => {
+        const selected = value === o.id;
+        return (
+          <button
+            key={o.id}
+            ref={(el) => { refs.current[idx] = el; }}
+            type="button"
+            role="tab"
+            tabIndex={selected ? 0 : -1}
+            aria-selected={selected}
+            onClick={() => onChange(o.id)}
+            onKeyDown={(e) => {
+              let next = -1;
+              if (e.key === "ArrowRight") next = (idx + 1) % options.length;
+              else if (e.key === "ArrowLeft") next = (idx - 1 + options.length) % options.length;
+              else if (e.key === "Home") next = 0;
+              else if (e.key === "End") next = options.length - 1;
+              if (next >= 0 && options[next]) {
+                e.preventDefault();
+                onChange(options[next]!.id);
+                refs.current[next]?.focus();
+              }
+            }}
+            className={cx("pb-1 lowercase underline-offset-[6px]", selected ? "text-ink underline decoration-ink" : "text-ink-muted hover:text-ink hover:underline decoration-line-strong")}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -154,19 +178,57 @@ export const hm = (t: string | null | undefined, fallback = "—") => (t ? (/^\d
 export const formatDate = (d: string | null | undefined, style: "short" | "long" = "short") =>
   !d ? "—" : new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString(undefined, style === "short" ? { month: "short", day: "numeric" } : { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
-/** Right-hand drawer for create/edit forms. Escape closes it. */
+const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Right-hand drawer for create/edit forms. Focus-trapped with focus restoration on close (WCAG 2.2 AA). */
 export function Drawer({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [onClose]);
+    const prev = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    requestAnimationFrame(() => {
+      const first = panel?.querySelector<HTMLElement>(FOCUSABLE);
+      (first ?? panel)?.focus();
+    });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key === "Tab" && panel) {
+        const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+        if (items.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = items[0]!;
+        const last = items[items.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/60" onClick={onClose}>
-      <aside role="dialog" aria-modal="true" aria-label={title} className="flex h-full w-full max-w-md flex-col border-l border-line-strong bg-canvas" onClick={(e) => e.stopPropagation()}>
+    <div className="no-print fixed inset-0 z-40 flex justify-end bg-black/60" onClick={onClose}>
+      <aside ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="flex h-full w-full max-w-md flex-col border-l border-line-strong bg-canvas focus:outline-none" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 className="section-label">{title}</h2>
-          <button className="text-xs text-ink-muted underline underline-offset-4 hover:text-ink" onClick={onClose}>close</button>
+          <button type="button" className="text-xs text-ink-muted underline underline-offset-4 hover:text-ink" onClick={onClose}>close</button>
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}

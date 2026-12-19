@@ -129,5 +129,17 @@ export interface SceneDiff { sceneId: Guid; title: string; change: string; chang
 export interface OperationalImpact { area: "schedule" | "call_sheet" | "budget" | "takes" | "editorial"; item: string; detail: string; sceneId: Guid | null }
 export interface ImpactPreview { diff: SceneDiff[]; impacted: ImpactItem[]; truncated: boolean; maxDepth: number; unknowns: string[]; operational?: OperationalImpact[] | null }
 export interface ScreenplayRevision { id: Guid; label: string; origin: string; sceneCount: number; parentId: Guid | null; checksum: string; createdAt: string }
+export interface RevisionScene { sceneId: Guid; ordinal: number; heading: string; blocks: ScriptBlock[]; characters: string[]; fingerprint: string; pageEighths: number }
+export interface ScreenplayRevisionDetail extends ScreenplayRevision { titlePage: Record<string, string>; scenes: RevisionScene[] }
+
+export interface ConnectionInfo {
+  id: Guid; connectorType: string; connectorVersion: string; name: string; status: string;
+  runCount: number; lastRunAt: string | null; lastRunStatus: string | null; boundObjects: number; createdAt: string;
+}
+
+export interface ConnectorManifest {
+  type: string; name: string; version: string; capabilities: string[];
+  fieldMappings: FidelityItem[];
+}
 
 export interface ProblemDetails { status: number; title: string; detail?: string; code?: string; correlationId?: string; [k: string]: unknown }

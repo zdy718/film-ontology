@@ -27,15 +27,18 @@ public static class Endpoints
 {
     private const string IdempotencyHeader = "Idempotency-Key";
 
-    public static void MapFilmOsEndpoints(this IEndpointRouteBuilder app)
+    public static void MapFilmOsEndpoints(this IEndpointRouteBuilder app, bool enableDevAuth = false)
     {
         var api = app.MapGroup("/api");
 
-        // ---------- Identity (development) ----------
-        api.MapPost("/dev/users", (DevUserRequest r, UserService s, CancellationToken ct) => s.CreateDevUserAsync(r.DisplayName, r.Email, ct)).WithTags("Dev");
-        api.MapGet("/dev/users", (UserService s, CancellationToken ct) => s.ListDevUsersAsync(ct)).WithTags("Dev");
+        // ---------- Identity (development only, ADR-0005) ----------
+        if (enableDevAuth)
+        {
+            api.MapPost("/dev/users", (DevUserRequest r, UserService s, CancellationToken ct) => s.CreateDevUserAsync(r.DisplayName, r.Email, ct)).WithTags("Dev");
+            api.MapGet("/dev/users", (UserService s, CancellationToken ct) => s.ListDevUsersAsync(ct)).WithTags("Dev");
+        }
         api.MapGet("/me", async (RequestContext ctx, UserService s, CancellationToken ct) =>
-            await s.GetAsync(ctx.RequireUser(), ct) is { } u ? Results.Ok(u) : Results.Unauthorized()).WithTags("Dev");
+            await s.GetAsync(ctx.RequireUser(), ct) is { } u ? Results.Ok(u) : Results.Unauthorized()).WithTags("Identity");
 
         // ---------- Platform metadata ----------
         api.MapGet("/relation-types", () => RelationService.Types()).WithTags("Ontology");
@@ -133,6 +136,8 @@ public static class Endpoints
             s.PreviewRevisionAsync(projectId, c.RevisionId, c.MaxDepth, ct));
         actions.MapPost("/preview-scene-change", (Guid projectId, SceneChangePreviewRequest r, ImpactService s, CancellationToken ct) =>
             s.PreviewSceneChangeAsync(projectId, r, ct));
+        actions.MapPost("/preview-object-change", (Guid projectId, ObjectChangePreviewRequest r, ImpactService s, CancellationToken ct) =>
+            s.PreviewObjectChangeAsync(projectId, r, ct));
 
         // ---------- Canvas ----------
         p.MapGet("/canvas", (Guid projectId, bool? personal, CanvasService s, CancellationToken ct) => s.GetAsync(projectId, personal ?? false, ct)).WithTags("Narrative: canvas");
@@ -173,12 +178,15 @@ public static class Endpoints
         ix.MapGet("/reconciliation-cases", (Guid projectId, ReconciliationStatus? status, ReconciliationService s, CancellationToken ct) => s.ListAsync(projectId, status, ct));
         ix.MapPost("/reconciliation-cases/{caseId:guid}/resolve", (Guid projectId, Guid caseId, ResolveCaseRequest r, ReconciliationService s, CancellationToken ct) =>
             s.ResolveAsync(projectId, caseId, r, ct));
-        ix.MapGet("/screenplay-revisions", async (Guid projectId, ProjectAccess access, FilmOsDbContext db, CancellationToken ct) =>
+        ix.MapGet("/screenplay-revisions", async (Guid projectId, IProjectAuthorizer access, FilmOsDbContext db, CancellationToken ct) =>
         {
             await access.ReadAsync(projectId, ct);
             return await db.ScreenplayRevisions.AsNoTracking().Where(r => r.ProjectId == projectId).OrderByDescending(r => r.CreatedAt)
                 .Select(r => new ScreenplayRevisionDto(r.Id, r.Label, r.Origin.ToString(), r.SceneCount, r.ParentId, r.Checksum, r.CreatedAt)).ToListAsync(ct);
         });
+        ix.MapGet("/screenplay-revisions/{revisionId:guid}", (Guid projectId, Guid revisionId, FilmOS.Application.Production.ScriptService s, CancellationToken ct) =>
+            s.GetRevisionAsync(projectId, revisionId, ct));
+        ix.MapGet("/connections", (Guid projectId, ExplorerService s, CancellationToken ct) => s.ConnectionsAsync(projectId, ct));
 
         // ---------- Ontology explorer (minimal Master Ontology Studio) ----------
         var ox = p.MapGroup("").WithTags("Ontology: explorer");
@@ -188,7 +196,8 @@ public static class Endpoints
         ox.MapGet("/objects/{id:guid}/provenance", (Guid projectId, Guid id, ReconciliationService s, CancellationToken ct) => s.ProvenanceAsync(projectId, id, ct));
         ox.MapGet("/graph", (Guid projectId, Guid root, int? depth, int? maxNodes, ExplorerService s, CancellationToken ct) =>
             s.GraphAsync(projectId, root, depth ?? 2, maxNodes ?? 200, ct));
-        ox.MapGet("/audit", (Guid projectId, Guid? objectId, int? limit, ExplorerService s, CancellationToken ct) => s.AuditAsync(projectId, objectId, limit ?? 100, ct));
+        ox.MapGet("/audit", (Guid projectId, Guid? objectId, int? limit, string? action, string? objectType, Guid? actorId, ExplorerService s, CancellationToken ct) =>
+            s.AuditAsync(projectId, objectId, limit ?? 100, ct, action, objectType, actorId));
 
         p.MapProductionEndpoints();
     }

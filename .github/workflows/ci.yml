@@ -12,12 +12,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: backend/global.json
-      - name: Build
-        run: dotnet build backend/FilmOS.sln -c Release
+      - name: Build (warnings as errors)
+        run: dotnet build backend/FilmOS.sln -c Release -warnaserror
+      - name: Verify EF Core migrations match model
+        working-directory: backend
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project src/FilmOS.Infrastructure --startup-project src/FilmOS.Api --no-build --configuration Release
+      - name: Check vulnerable NuGet packages
+        run: dotnet list backend/FilmOS.sln package --vulnerable --include-transitive
       - name: Unit and property tests
         run: dotnet test backend/tests/FilmOS.Tests -c Release --no-build
-      - name: Integration tests (Testcontainers PostgreSQL)
+      - name: Integration and scale tests (Testcontainers PostgreSQL)
         run: dotnet test backend/tests/FilmOS.IntegrationTests -c Release --no-build
+      - name: Verify backend container image builds
+        run: docker build -f backend/Dockerfile backend
 
   frontend:
     runs-on: ubuntu-latest
@@ -28,5 +37,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+      - name: Build all apps and packages
+        run: npm run build
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+        continue-on-error: true

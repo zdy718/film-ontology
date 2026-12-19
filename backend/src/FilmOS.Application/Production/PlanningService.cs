@@ -247,6 +247,24 @@ public sealed class PlanningService(OntologyWriter w, ProjectAccess access, Rela
         }).ToList();
     }
 
+    public async Task<string> BreakdownCsvAsync(Guid projectId, CancellationToken ct)
+    {
+        var scenes = await BreakdownAsync(projectId, ct);
+        var rows = new List<IEnumerable<object?>>
+        {
+            new object?[] { "Scene", "Heading", "Setting", "Time", "Pages", "Characters", "Category", "Requirement", "Qty", "Review", "Allocated Resources", "Notes" },
+        };
+        foreach (var s in scenes)
+        {
+            if (s.Requirements.Count == 0)
+                rows.Add(new object?[] { s.SceneNumber, s.Heading ?? s.Title, s.Setting, s.TimeOfDay, s.Pages, string.Join("; ", s.Characters), "", "", "", "", "", s.Summary });
+            foreach (var r in s.Requirements)
+                rows.Add(new object?[] { s.SceneNumber, s.Heading ?? s.Title, s.Setting, s.TimeOfDay, s.Pages, string.Join("; ", s.Characters),
+                    r.Category, r.Name, r.Quantity, r.ReviewState, string.Join("; ", r.Allocations.Select(a => a.ResourceName)), r.Notes });
+        }
+        return ProjectQuery.Csv(rows);
+    }
+
     // ---------- Availability ----------
     public async Task<IReadOnlyList<AvailabilityDto>> AvailabilityAsync(Guid projectId, Guid? resourceId, CancellationToken ct)
     {

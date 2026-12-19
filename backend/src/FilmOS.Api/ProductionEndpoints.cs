@@ -57,6 +57,7 @@ public static class ProductionEndpoints
         pl.MapPost("/requirements/{id:guid}/allocations", (Guid projectId, Guid id, AllocateRequest r, PlanningService s, CancellationToken ct) => s.AllocateAsync(projectId, id, r, ct));
         pl.MapDelete("/requirements/{id:guid}/allocations/{allocationId:guid}", (Guid projectId, Guid id, Guid allocationId, PlanningService s, CancellationToken ct) => s.DeallocateAsync(projectId, id, allocationId, ct));
         pl.MapGet("/breakdown", (Guid projectId, PlanningService s, CancellationToken ct) => s.BreakdownAsync(projectId, ct));
+        pl.MapGet("/breakdown.csv", async (Guid projectId, PlanningService s, CancellationToken ct) => Csv(await s.BreakdownCsvAsync(projectId, ct), "breakdown.csv"));
         pl.MapGet("/availability", (Guid projectId, Guid? resourceId, PlanningService s, CancellationToken ct) => s.AvailabilityAsync(projectId, resourceId, ct));
         pl.MapPost("/availability", (Guid projectId, UpsertAvailabilityRequest r, PlanningService s, CancellationToken ct) => s.AddAvailabilityAsync(projectId, r, ct));
         pl.MapDelete("/availability/{id:guid}", async (Guid projectId, Guid id, PlanningService s, CancellationToken ct) => { await s.RemoveAvailabilityAsync(projectId, id, ct); return Results.NoContent(); });
@@ -66,6 +67,7 @@ public static class ProductionEndpoints
         sc.MapGet("/", (Guid projectId, ScheduleService s, CancellationToken ct) => s.ListAsync(projectId, ct));
         sc.MapPost("/", (Guid projectId, CreateScheduleRequest r, ScheduleService s, CancellationToken ct) => s.CreateAsync(projectId, r, ct));
         sc.MapGet("/{id:guid}", (Guid projectId, Guid id, ScheduleService s, CancellationToken ct) => s.BoardAsync(projectId, id, ct));
+        sc.MapGet("/{id:guid}/export.csv", async (Guid projectId, Guid id, ScheduleService s, CancellationToken ct) => Csv(await s.ExportCsvAsync(projectId, id, ct), "stripboard.csv"));
         sc.MapPatch("/{id:guid}", (Guid projectId, Guid id, UpdateScheduleRequest r, ScheduleService s, CancellationToken ct) => s.UpdateAsync(projectId, id, r, ct));
         sc.MapPost("/{id:guid}/branch", (Guid projectId, Guid id, BranchScheduleRequest r, ScheduleService s, CancellationToken ct) => s.BranchAsync(projectId, id, r, ct));
         sc.MapPost("/{id:guid}/days", (Guid projectId, Guid id, UpsertDayRequest r, ScheduleService s, CancellationToken ct) => s.AddDayAsync(projectId, id, r, ct));
@@ -82,6 +84,7 @@ public static class ProductionEndpoints
         days.MapGet("/call-sheets", (Guid projectId, Guid dayId, ScheduleService s, CancellationToken ct) => s.CallSheetRevisionsAsync(projectId, dayId, ct)).WithTags("Production Planner");
         days.MapPost("/call-sheets", (Guid projectId, Guid dayId, IssueCallSheetRequest r, ScheduleService s, CancellationToken ct) => s.IssueCallSheetAsync(projectId, dayId, r, ct)).WithTags("Production Planner");
         days.MapGet("/daily-report", (Guid projectId, Guid dayId, SetService s, CancellationToken ct) => s.DailyReportAsync(projectId, dayId, ct)).WithTags("Set Operations");
+        days.MapGet("/daily-report.csv", async (Guid projectId, Guid dayId, SetService s, CancellationToken ct) => Csv(await s.DailyReportCsvAsync(projectId, dayId, ct), "daily-report.csv")).WithTags("Set Operations");
         days.MapPut("/daily-report", (Guid projectId, Guid dayId, UpsertDailyReportRequest r, SetService s, CancellationToken ct) => s.SaveDailyReportAsync(projectId, dayId, r, ct)).WithTags("Set Operations");
 
         // ---------- Budget Manager ----------
@@ -103,6 +106,7 @@ public static class ProductionEndpoints
         // ---------- Set Operations ----------
         var so = p.MapGroup("").WithTags("Set Operations");
         so.MapGet("/takes", (Guid projectId, Guid? shotId, Guid? sceneId, Guid? dayId, SetService s, CancellationToken ct) => s.TakesAsync(projectId, shotId, sceneId, dayId, ct));
+        so.MapGet("/takes.csv", async (Guid projectId, Guid? dayId, SetService s, CancellationToken ct) => Csv(await s.TakesCsvAsync(projectId, dayId, ct), "takes.csv"));
         so.MapPost("/takes", async (Guid projectId, UpsertTakeRequest r, SetService s, CancellationToken ct) => Results.Created("", await s.CreateTakeAsync(projectId, r, ct)));
         so.MapPatch("/takes/{id:guid}", (Guid projectId, Guid id, UpsertTakeRequest r, SetService s, CancellationToken ct) => s.UpdateTakeAsync(projectId, id, r, ct));
         so.MapGet("/continuity", (Guid projectId, Guid? sceneId, SetService s, CancellationToken ct) => s.ContinuityAsync(projectId, sceneId, ct));

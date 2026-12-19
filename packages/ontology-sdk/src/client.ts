@@ -36,9 +36,40 @@ export class CoreClient {
     const res = await fetch(`${this.opts.baseUrl ?? ""}${path}${qs}`, { method, headers: h, body: payload });
     if (res.status === 204) return undefined as R;
     const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
-    if (!res.ok) throw new ApiError(res.status, data ?? { status: res.status, title: res.statusText });
+    let data: unknown = undefined;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        if (!res.ok) {
+          throw new ApiError(res.status, {
+            status: res.status,
+            title: res.statusText || `HTTP ${res.status}`,
+            detail: text.slice(0, 300),
+          });
+        }
+        throw new ApiError(res.status, {
+          status: res.status,
+          title: "Invalid JSON response",
+          detail: text.slice(0, 300),
+        });
+      }
+    }
+    if (!res.ok) throw new ApiError(res.status, (data as T.ProblemDetails) ?? { status: res.status, title: res.statusText });
     return data as R;
+  }
+
+  protected async parseError(res: Response): Promise<ApiError> {
+    const text = await res.text().catch(() => "");
+    if (text) {
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === "object") return new ApiError(res.status, parsed as T.ProblemDetails);
+      } catch {
+        // Non-JSON error body from proxy or server.
+      }
+    }
+    return new ApiError(res.status, { status: res.status, title: res.statusText || `HTTP ${res.status}`, detail: text.slice(0, 300) || undefined });
   }
 
   protected authHeaders(): Record<string, string> {
@@ -61,6 +92,7 @@ export class CoreClient {
 
   // ---- metadata ----
   relationTypes = () => this.request<T.RelationType[]>("GET", "/api/relation-types");
+  connectorTypes = () => this.request<T.ConnectorManifest[]>("GET", "/api/connector-types");
 
   // ---- projects ----
   listProjects = () => this.request<T.Project[]>("GET", "/api/projects");
@@ -79,11 +111,11 @@ export class CoreClient {
 
   // ---- events ----
   events = (pid: string) => this.request<T.StoryEvent[]>("GET", `${this.p(pid)}/events`);
-  createEvent = (pid: string, body: { title: string; description?: string; earliestLabel?: string; certainty?: T.Certainty; afterEventId?: string | null }) =>
+  createEvent = (pid: string, body: { title: string; description?: string; earliestLabel?: string; latestLabel?: string; earliest?: string | null; latest?: string | null; precision?: T.TimePrecision; certainty?: T.Certainty; afterEventId?: string | null }) =>
     this.request<T.StoryEvent>("POST", `${this.p(pid)}/events`, body);
   updateEvent = (pid: string, id: string, body: Record<string, unknown>) => this.request<T.StoryEvent>("PATCH", `${this.p(pid)}/events/${id}`, body);
-  moveEvent = (pid: string, id: string, afterEventId: string | null, expectedVersion?: number) =>
-    this.request<T.StoryEvent>("POST", `${this.p(pid)}/events/${id}/move`, { afterEventId, expectedVersion });
+  moveEvent = (pid: string, id: string, afterEventId: string | null, expectedVersion?: number, beforeEventId?: string | null) =>
+    this.request<T.StoryEvent>("POST", `${this.p(pid)}/events/${id}/move`, { afterEventId, beforeEventId, expectedVersion });
   chronology = (pid: string) => this.request<T.Chronology>("GET", `${this.p(pid)}/chronology`);
 
   // ---- scenes, characters, sequences ----
@@ -92,10 +124,12 @@ export class CoreClient {
   createScene = (pid: string, body: { title: string; summary?: string; heading?: string; estimatedDurationSeconds?: number }) => this.request<T.Scene>("POST", `${this.p(pid)}/scenes`, body);
   updateScene = (pid: string, id: string, body: Record<string, unknown>) => this.request<T.Scene>("PATCH", `${this.p(pid)}/scenes/${id}`, body);
   characters = (pid: string) => this.request<T.Character[]>("GET", `${this.p(pid)}/characters`);
-  createCharacter = (pid: string, body: { name: string; description?: string }) => this.request<T.Character>("POST", `${this.p(pid)}/characters`, body);
+  createCharacter = (pid: string, body: { name: string; aliases?: string[]; description?: string; motivation?: string; arc?: string }) => this.request<T.Character>("POST", `${this.p(pid)}/characters`, body);
   updateCharacter = (pid: string, id: string, body: Record<string, unknown>) => this.request<T.Character>("PATCH", `${this.p(pid)}/characters/${id}`, body);
   sequences = (pid: string) => this.request<T.Sequence[]>("GET", `${this.p(pid)}/sequences`);
-  createSequence = (pid: string, body: { title: string }) => this.request<T.Sequence>("POST", `${this.p(pid)}/sequences`, body);
+  createSequence = (pid: string, body: { title: string; description?: string; parentId?: string | null; color?: string }) => this.request<T.Sequence>("POST", `${this.p(pid)}/sequences`, body);
+  updateSequence = (pid: string, id: string, body: { title?: string; description?: string; parentId?: string | null; color?: string; expectedVersion?: number }) =>
+    this.request<T.Sequence>("PATCH", `${this.p(pid)}/sequences/${id}`, body);
 
   // ---- relations ----
   relations = (pid: string, q?: { objectId?: string; type?: string; includeInactive?: boolean }) => this.request<T.Relation[]>("GET", `${this.p(pid)}/relations`, undefined, q);
@@ -109,7 +143,7 @@ export class CoreClient {
   createVersion = (pid: string, label: string) => this.request<T.NarrativeVersion>("POST", `${this.p(pid)}/narrative-versions`, { label });
   updateVersion = (pid: string, vid: string, body: Record<string, unknown>) => this.request<T.NarrativeVersion>("PATCH", `${this.p(pid)}/narrative-versions/${vid}`, body);
   branch = (pid: string, vid: string, label: string) => this.request<T.NarrativeVersion>("POST", `${this.p(pid)}/narrative-versions/${vid}/branch`, { label });
-  addItem = (pid: string, vid: string, body: { sceneId?: string; eventId?: string; ideaId?: string; label?: string; afterItemId?: string; atStart?: boolean; expectedVersion?: number }) =>
+  addItem = (pid: string, vid: string, body: { sceneId?: string; eventId?: string; ideaId?: string; label?: string; afterItemId?: string; atStart?: boolean; sequenceId?: string; note?: string; estimatedDurationSeconds?: number; expectedVersion?: number }) =>
     this.request<T.NarrativeItem>("POST", `${this.p(pid)}/narrative-versions/${vid}/items`, body, undefined, { "Idempotency-Key": crypto.randomUUID() });
   updateItem = (pid: string, vid: string, itemId: string, body: Record<string, unknown>) =>
     this.request<T.NarrativeItem>("PATCH", `${this.p(pid)}/narrative-versions/${vid}/items/${itemId}`, body);
@@ -141,6 +175,8 @@ export class CoreClient {
   resolveCase = (pid: string, id: string, body: { resolution: "LinkExisting" | "CreateNew" | "Reject"; sceneId?: string; expectedVersion?: number }) =>
     this.request<T.ReconciliationCase>("POST", `${this.p(pid)}/reconciliation-cases/${id}/resolve`, body);
   screenplayRevisions = (pid: string) => this.request<T.ScreenplayRevision[]>("GET", `${this.p(pid)}/screenplay-revisions`);
+  screenplayRevision = (pid: string, revId: string) => this.request<T.ScreenplayRevisionDetail>("GET", `${this.p(pid)}/screenplay-revisions/${revId}`);
+  connections = (pid: string) => this.request<T.ConnectionInfo[]>("GET", `${this.p(pid)}/connections`);
 
   // ---- explorer / studio ----
   overview = (pid: string) => this.request<T.Overview>("GET", `${this.p(pid)}/overview`);
@@ -148,8 +184,15 @@ export class CoreClient {
   object = (pid: string, id: string) => this.request<T.ObjectDetail>("GET", `${this.p(pid)}/objects/${id}`);
   provenance = (pid: string, id: string) => this.request<T.ObjectProvenance>("GET", `${this.p(pid)}/objects/${id}/provenance`);
   graph = (pid: string, root: string, depth = 2) => this.request<T.Graph>("GET", `${this.p(pid)}/graph`, undefined, { root, depth });
-  audit = (pid: string, objectId?: string, limit = 100) => this.request<T.AuditEntry[]>("GET", `${this.p(pid)}/audit`, undefined, { objectId, limit });
-  previewSceneChange = (pid: string, body: { sceneId: string; proposedHeading?: string; changedFields?: string[] }) =>
+  audit = (pid: string, objectIdOrQuery?: string | { objectId?: string; limit?: number; action?: string; objectType?: string; actorId?: string }, limit = 100) => {
+    const query = typeof objectIdOrQuery === "object" && objectIdOrQuery !== null
+      ? { limit, ...objectIdOrQuery }
+      : { objectId: objectIdOrQuery, limit };
+    return this.request<T.AuditEntry[]>("GET", `${this.p(pid)}/audit`, undefined, query);
+  };
+  previewSceneChange = (pid: string, body: { sceneId: string; proposedHeading?: string; changedFields?: string[]; maxDepth?: number }) =>
     this.request<T.ImpactPreview>("POST", `${this.p(pid)}/actions/preview-scene-change`, body);
+  previewObjectChange = (pid: string, body: { objectId: string; changeKind?: string; changedFields?: string[]; maxDepth?: number }) =>
+    this.request<T.ImpactPreview>("POST", `${this.p(pid)}/actions/preview-object-change`, body);
   previewRevisionImpact = (pid: string, revisionId: string) => this.request<T.ImpactPreview>("POST", `${this.p(pid)}/actions/preview-revision-impact`, { revisionId });
 }

@@ -263,10 +263,23 @@ public sealed class StoryEventService(OntologyWriter w, ProjectAccess access)
         await access.WriteAsync(projectId, ct);
         var ev = await Db.StoryEvents.FirstOrDefaultAsync(e => e.ProjectId == projectId && e.Id == id, ct) ?? throw new NotFoundException("Story event", id);
         Guard.ExpectVersion("Story event", req.ExpectedVersion, ev.Version);
-        ev.ChronologyKey = await KeyAfterAsync(projectId, req.AfterEventId, id, ct);
+        if (req.AfterEventId == id || req.BeforeEventId == id)
+            throw new DomainValidationException("invalid_move", "An event cannot be positioned relative to itself.");
+        ev.ChronologyKey = req.BeforeEventId is { } beforeId && req.AfterEventId is null
+            ? await KeyBeforeAsync(projectId, beforeId, id, ct)
+            : await KeyAfterAsync(projectId, req.AfterEventId, id, ct);
         w.Audit(projectId, "event.moved", id, ObjectType.StoryEvent, req);
         await w.SaveAsync(ct);
         return ev.ToDto();
+    }
+
+    private async Task<string> KeyBeforeAsync(Guid projectId, Guid beforeId, Guid? excluding, CancellationToken ct)
+    {
+        var keys = await Db.StoryEvents.Where(e => e.ProjectId == projectId && e.ChronologyKey != null && e.Id != excluding)
+            .OrderBy(e => e.ChronologyKey).Select(e => new { e.Id, e.ChronologyKey }).ToListAsync(ct);
+        var idx = keys.FindIndex(k => k.Id == beforeId);
+        if (idx < 0) throw new NotFoundException("Story event", beforeId);
+        return OrderKeys.Between(idx > 0 ? keys[idx - 1].ChronologyKey : null, keys[idx].ChronologyKey);
     }
 
     private async Task<string> KeyAfterAsync(Guid projectId, Guid? afterId, Guid? excluding, CancellationToken ct)

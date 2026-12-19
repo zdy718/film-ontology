@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent } from "react";
-import { client, type ShootingDay, type Strip, type Stripboard, type UnscheduledScene, type WorkStatus } from "@filmos/ontology-sdk";
-import { Badge, Button, Drawer, EmptyState, ErrorBanner, Field, PageHeader, SceneNo, Select, TextInput, cx, formatDate, useAction, useAsync, useProduct, hm } from "@filmos/design-system";
+import { client, type Resource, type ShootingDay, type Strip, type Stripboard, type UnscheduledScene, type WorkStatus } from "@filmos/ontology-sdk";
+import { Badge, Button, Drawer, EmptyState, ErrorBanner, Field, PageHeader, SceneNo, Select, TextArea, TextInput, cx, formatDate, useAction, useAsync, useProduct, hm } from "@filmos/design-system";
 import { minutes, stripColor } from "../strips";
 
 const DRAG = "application/x-filmos-strip";
@@ -8,16 +8,23 @@ const DRAG = "application/x-filmos-strip";
 export function StripboardView() {
   const { pid, revision, canEdit, param, go } = useProduct();
   const list = useAsync(() => client.schedules(pid), [pid, revision]);
-  const sid = param ?? list.data?.[0]?.id ?? null;
+  const storedSid = sessionStorage.getItem(`planner.schedule.${pid}`);
+  const sid = param ?? (list.data?.some((s) => s.id === storedSid) ? storedSid : null) ?? list.data?.[0]?.id ?? null;
   const board = useAsync(() => (sid ? client.schedule(pid, sid) : Promise.resolve(null)), [pid, sid, revision]);
+  const locations = useAsync(() => client.resources(pid, "Location"), [pid, revision]);
   const [creating, setCreating] = useState(false);
   const act = useAction();
+
+  useEffect(() => {
+    if (sid) sessionStorage.setItem(`planner.schedule.${pid}`, sid);
+  }, [pid, sid]);
 
   if (list.data && list.data.length === 0 && !creating)
     return (
       <div>
         <PageHeader title="Stripboard" description="Lay out scenes across shooting days. Cast numbers, page counts and conflicts update as you go." />
         <div className="p-6"><EmptyState title="No schedule yet">{canEdit && <Button variant="primary" className="mt-3" onClick={() => setCreating(true)}>Create a schedule</Button>}</EmptyState></div>
+        {creating && <CreateSchedule onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); go("stripboard", id); }} />}
       </div>
     );
 
@@ -29,9 +36,14 @@ export function StripboardView() {
         description={b ? <>{b.schedule.dayCount} days · {b.schedule.scheduledScenes}/{b.schedule.totalScenes} scenes scheduled · {b.schedule.firstDate && `${formatDate(b.schedule.firstDate)} – ${formatDate(b.schedule.lastDate)}`}</> : "Loading…"}
         actions={
           <>
-            <Select aria-label="Schedule version" value={sid ?? ""} onChange={(e) => go("stripboard", e.target.value)} className="w-96">
+            <Select aria-label="Schedule version" value={sid ?? ""} onChange={(e) => go("stripboard", e.target.value)} className="w-72">
               {list.data?.map((s) => <option key={s.id} value={s.id}>{s.label} · {s.state.toLowerCase()}</option>)}
             </Select>
+            {b && (
+              <Button size="sm" onClick={() => act.run(() => client.download(client.scheduleCsvUrl(pid, b.schedule.id), "stripboard.csv"), "Exported stripboard.csv", { skipRefresh: true })}>
+                Export CSV
+              </Button>
+            )}
             {canEdit && b && (
               <>
                 <Button size="sm" onClick={async () => { const r = await act.run(() => client.branchSchedule(pid, b.schedule.id, `${b.schedule.label} (alt)`), "Branched"); if (r) go("stripboard", r.schedule.id); }}>Branch</Button>
@@ -48,7 +60,7 @@ export function StripboardView() {
         <ErrorBanner error={act.error ?? board.error ?? list.error} onDismiss={act.clear} />
         {b && <Issues board={b} />}
       </div>
-      {b && <Board board={b} />}
+      {b && <Board board={b} locations={locations.data ?? []} />}
       {creating && <CreateSchedule onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); go("stripboard", id); }} />}
     </div>
   );
@@ -61,7 +73,7 @@ function Issues({ board }: { board: Stripboard }) {
   if (board.issues.length === 0) return <p className="text-xs text-ok">✓ No conflicts detected.</p>;
   return (
     <div className="border border-line">
-      <button className="flex w-full items-center gap-3 px-3 py-2 text-left text-[13px]" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left text-[13px]" onClick={() => setOpen(!open)} aria-expanded={open}>
         {errors > 0 && <Badge tone="danger">{errors} conflict{errors > 1 ? "s" : ""}</Badge>}
         {warnings > 0 && <Badge tone="warn">{warnings} warning{warnings > 1 ? "s" : ""}</Badge>}
         <span className="text-ink-muted">{board.issues.length - errors - warnings} notes</span>
@@ -81,11 +93,13 @@ function Issues({ board }: { board: Stripboard }) {
   );
 }
 
-function Board({ board }: { board: Stripboard }) {
+function Board({ board, locations }: { board: Stripboard; locations: Resource[] }) {
   const { pid, canEdit } = useProduct();
   const act = useAction();
   const editable = canEdit && board.schedule.state === "Draft";
   const [over, setOver] = useState<string | null>(null);
+  const [editDay, setEditDay] = useState<ShootingDay | null>(null);
+  const [editStrip, setEditStrip] = useState<Strip | null>(null);
   const sid = board.schedule.id;
   const issuesByWork = new Map<string, string[]>();
   for (const i of board.issues) if (i.workId && i.severity !== "info") issuesByWork.set(i.workId, [...(issuesByWork.get(i.workId) ?? []), i.message]);
@@ -105,22 +119,27 @@ function Board({ board }: { board: Stripboard }) {
       <div className="flex min-w-0 flex-1 gap-3 overflow-x-auto p-6">
         {board.days.map((d) => (
           <DayColumn key={d.id} day={d} board={board} editable={editable} over={over === d.id}
+            onEditDay={() => setEditDay(d)}
+            onEditStrip={(s) => setEditStrip(s)}
             onDragOver={(e) => { if (editable) { e.preventDefault(); setOver(d.id); } }} onDragLeave={() => setOver(null)}
             onDrop={drop(d.id, d.strips.at(-1)?.workId ?? null)} issuesByWork={issuesByWork} />
         ))}
         {editable && (
-          <button className="w-40 shrink-0 border border-dashed border-line text-xs text-ink-muted hover:border-line-strong hover:text-ink"
+          <button type="button" className="w-40 shrink-0 border border-dashed border-line text-xs text-ink-muted hover:border-line-strong hover:text-ink"
             onClick={() => act.run(() => client.addDay(pid, sid, {}), "Day added")}>+ add day</button>
         )}
       </div>
       <Unscheduled board={board} editable={editable} />
+      {editDay && <DayDrawer scheduleId={sid} day={editDay} onClose={() => setEditDay(null)} />}
+      {editStrip && <StripDrawer scheduleId={sid} strip={editStrip} editable={editable} locations={locations} onClose={() => setEditStrip(null)} />}
       {act.error ? <div className="fixed bottom-12 right-6 z-30 max-w-md"><ErrorBanner error={act.error} onDismiss={act.clear} /></div> : null}
     </div>
   );
 }
 
-function DayColumn({ day, board, editable, over, issuesByWork, ...dnd }: {
+function DayColumn({ day, board, editable, over, issuesByWork, onEditDay, onEditStrip, ...dnd }: {
   day: ShootingDay; board: Stripboard; editable: boolean; over: boolean; issuesByWork: Map<string, string[]>;
+  onEditDay: () => void; onEditStrip: (s: Strip) => void;
   onDragOver: (e: DragEvent) => void; onDragLeave: () => void; onDrop: (e: DragEvent) => void;
 }) {
   const { pid, go } = useProduct();
@@ -129,8 +148,8 @@ function DayColumn({ day, board, editable, over, issuesByWork, ...dnd }: {
   return (
     <section aria-label={`Day ${day.dayNumber}`} className={cx("flex w-64 shrink-0 flex-col border bg-canvas", over ? "border-ink" : "border-line")} {...dnd}>
       <header className="border-b border-line px-3 py-2">
-        <div className="flex items-baseline justify-between">
-          <h3 className="text-[13px] text-ink">Day {day.dayNumber}</h3>
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-[13px] text-ink">Day {day.dayNumber}{day.unit !== "Main" ? <span className="ml-1 text-[10px] text-ink-faint">({day.unit})</span> : null}</h3>
           <span className="text-[11px] text-ink-muted">{formatDate(day.date, "long")}</span>
         </div>
         <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-ink-faint">
@@ -139,15 +158,24 @@ function DayColumn({ day, board, editable, over, issuesByWork, ...dnd }: {
           <span className={load > 1 ? "text-warn" : ""}>{minutes(day.estimatedMinutes)} / {minutes(day.windowMinutes)}</span>
           {day.locations > 1 && <span className="text-warn">{day.locations - 1} move</span>}
         </div>
-        <div className="mt-1 flex gap-2 text-[11px]">
+        {(day.sunrise || day.sunset || day.weatherForecast) && (
+          <p className="mt-0.5 truncate text-[10px] text-ink-faint">
+            {[day.sunrise && `☀ ${day.sunrise}`, day.sunset && `☾ ${day.sunset}`, day.weatherForecast].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        <div className="mt-1 flex items-center gap-2 text-[11px]">
           {day.hasReport && <Badge tone="ok">reported</Badge>}
-          {day.latestCallSheet > 0 && <Badge>call sheet r{day.latestCallSheet}</Badge>}
-          <button className="ml-auto whitespace-nowrap text-ink-muted underline underline-offset-4 hover:text-ink" onClick={() => go("callsheets", day.id)}>open</button>
+          {day.latestCallSheet > 0 && <Badge>cs r{day.latestCallSheet}</Badge>}
+          <span className="ml-auto flex gap-2">
+            {editable && <button type="button" className="text-ink-muted underline underline-offset-4 hover:text-ink" onClick={onEditDay}>edit</button>}
+            <button type="button" className="whitespace-nowrap text-ink-muted underline underline-offset-4 hover:text-ink" onClick={() => go("callsheets", day.id)}>call sheet</button>
+          </span>
         </div>
       </header>
       <ol className="flex-1 space-y-1.5 p-2">
         {day.strips.map((s, i) => (
           <StripCard key={s.workId} strip={s} board={board} editable={editable} issues={issuesByWork.get(s.workId)}
+            onEdit={() => onEditStrip(s)}
             onUp={i > 0 ? () => act.run(() => client.moveWork(pid, board.schedule.id, s.workId, { shootingDayId: day.id, afterWorkId: i > 1 ? day.strips[i - 2]!.workId : null })) : undefined}
             onDown={i < day.strips.length - 1 ? () => act.run(() => client.moveWork(pid, board.schedule.id, s.workId, { shootingDayId: day.id, afterWorkId: day.strips[i + 1]!.workId })) : undefined} />
         ))}
@@ -160,7 +188,9 @@ function DayColumn({ day, board, editable, over, issuesByWork, ...dnd }: {
 
 const STATUS: WorkStatus[] = ["Scheduled", "Completed", "Partial", "NotShot"];
 
-function StripCard({ strip, board, editable, issues, onUp, onDown }: { strip: Strip; board: Stripboard; editable: boolean; issues?: string[]; onUp?: () => void; onDown?: () => void }) {
+function StripCard({ strip, board, editable, issues, onEdit, onUp, onDown }: {
+  strip: Strip; board: Stripboard; editable: boolean; issues?: string[]; onEdit: () => void; onUp?: () => void; onDown?: () => void;
+}) {
   const { pid, canEdit } = useProduct();
   const act = useAction();
   const [open, setOpen] = useState(false);
@@ -169,7 +199,7 @@ function StripCard({ strip, board, editable, issues, onUp, onDown }: { strip: St
     <li draggable={editable} onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ kind: "work", id: strip.workId }))}
       className={cx("border border-line bg-surface text-[12px]", editable && "cursor-grab", strip.status === "Completed" && "opacity-60", strip.sceneRetired && "border-danger")}
       style={{ borderLeft: `4px solid ${color}` }}>
-      <button className="block w-full px-2 py-1.5 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button type="button" className="block w-full px-2 py-1.5 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <div className="flex items-center gap-2">
           <SceneNo n={strip.sceneNumber} />
           <span className="truncate text-ink">{strip.heading ?? strip.title}</span>
@@ -185,24 +215,26 @@ function StripCard({ strip, board, editable, issues, onUp, onDown }: { strip: St
       {open && (
         <div className="space-y-2 border-t border-line px-2 py-2 text-[11px]">
           {strip.location && <p className="text-ink-muted">Location: {strip.location}</p>}
+          {strip.note && <p className="text-ink-muted">Note: {strip.note}</p>}
           {issues?.map((m) => <p key={m} className="text-danger">{m}</p>)}
           {strip.cast.length > 0 && <p className="text-ink-muted">{strip.cast.map((n) => `${n}. ${board.cast.find((c) => c.number === n)?.character}`).join(" · ")}</p>}
           {canEdit && (
             <div className="flex flex-wrap items-center gap-2">
-              <Select aria-label="Strip status" className="h-7 w-32 pl-2 pr-6 text-[11px]" value={strip.status}
+              <Select aria-label="Strip status" className="h-7 w-28 pl-2 pr-6 text-[11px]" value={strip.status}
                 onChange={(e) => act.run(() => client.updateWork(pid, board.schedule.id, strip.workId, { status: e.target.value as WorkStatus }), "Status updated")}>
                 {STATUS.map((s) => <option key={s} value={s}>{s === "NotShot" ? "not shot" : s.toLowerCase()}</option>)}
               </Select>
+              <button type="button" className="underline underline-offset-4 hover:text-ink" onClick={onEdit}>edit details</button>
               {editable && (
                 <>
-                  <Select aria-label="Move to day" className="h-7 w-32 pl-2 pr-6 text-[11px]" value=""
+                  <Select aria-label="Move to day" className="h-7 w-28 pl-2 pr-6 text-[11px]" value=""
                     onChange={(e) => e.target.value && act.run(() => client.moveWork(pid, board.schedule.id, strip.workId, { shootingDayId: e.target.value }), "Strip moved")}>
                     <option value="">move to…</option>
                     {board.days.map((d) => <option key={d.id} value={d.id}>day {d.dayNumber}</option>)}
                   </Select>
-                  {onUp && <button className="underline underline-offset-4" onClick={onUp} aria-label="Move up">up</button>}
-                  {onDown && <button className="underline underline-offset-4" onClick={onDown} aria-label="Move down">down</button>}
-                  <button className="text-danger underline underline-offset-4" onClick={() => act.run(() => client.removeWork(pid, board.schedule.id, strip.workId), "Strip unscheduled")}>unschedule</button>
+                  {onUp && <button type="button" className="underline underline-offset-4" onClick={onUp} aria-label="Move up">up</button>}
+                  {onDown && <button type="button" className="underline underline-offset-4" onClick={onDown} aria-label="Move down">down</button>}
+                  <button type="button" className="text-danger underline underline-offset-4" onClick={() => act.run(() => client.removeWork(pid, board.schedule.id, strip.workId), "Strip unscheduled")}>unschedule</button>
                 </>
               )}
             </div>
@@ -211,6 +243,114 @@ function StripCard({ strip, board, editable, issues, onUp, onDown }: { strip: St
         </div>
       )}
     </li>
+  );
+}
+
+function DayDrawer({ scheduleId, day, onClose }: { scheduleId: string; day: ShootingDay; onClose: () => void }) {
+  const { pid } = useProduct();
+  const act = useAction();
+  const [f, setF] = useState({
+    date: day.date,
+    unit: day.unit,
+    callTime: hm(day.callTime, ""),
+    wrapTime: hm(day.wrapTime, ""),
+    sunrise: day.sunrise ?? "",
+    sunset: day.sunset ?? "",
+    weatherForecast: day.weatherForecast ?? "",
+    notes: day.notes ?? "",
+  });
+
+  const save = async () => {
+    const r = await act.run(() => client.updateDay(pid, scheduleId, day.id, {
+      date: f.date || undefined,
+      unit: f.unit.trim() || undefined,
+      callTime: f.callTime || undefined,
+      wrapTime: f.wrapTime || undefined,
+      sunrise: f.sunrise,
+      sunset: f.sunset,
+      weatherForecast: f.weatherForecast,
+      notes: f.notes,
+      expectedVersion: day.version,
+    }), `Day ${day.dayNumber} updated`);
+    if (r) onClose();
+  };
+
+  const del = async () => {
+    const r = await act.run(() => client.deleteDay(pid, scheduleId, day.id), `Day ${day.dayNumber} removed`);
+    if (r) onClose();
+  };
+
+  return (
+    <Drawer title={`Edit Day ${day.dayNumber}`} onClose={onClose} footer={
+      <>
+        <Button variant="danger" disabled={act.busy || day.hasReport} onClick={del} title={day.hasReport ? "Days with set records cannot be deleted" : undefined}>Delete day</Button>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="primary" disabled={act.busy} onClick={save}>Save</Button>
+      </>
+    }>
+      <ErrorBanner error={act.error} onDismiss={act.clear} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Date"><TextInput type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label="Unit"><TextInput value={f.unit} placeholder="Main" onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Call time"><TextInput type="time" value={f.callTime} onChange={(e) => setF({ ...f, callTime: e.target.value })} /></Field>
+        <Field label="Wrap time"><TextInput type="time" value={f.wrapTime} onChange={(e) => setF({ ...f, wrapTime: e.target.value })} /></Field>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Sunrise"><TextInput value={f.sunrise} placeholder="06:15" onChange={(e) => setF({ ...f, sunrise: e.target.value })} /></Field>
+        <Field label="Sunset"><TextInput value={f.sunset} placeholder="19:45" onChange={(e) => setF({ ...f, sunset: e.target.value })} /></Field>
+      </div>
+      <Field label="Weather forecast"><TextInput value={f.weatherForecast} placeholder="Overcast, 14°C, 20% rain" onChange={(e) => setF({ ...f, weatherForecast: e.target.value })} /></Field>
+      <Field label="Day notes"><TextArea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+    </Drawer>
+  );
+}
+
+function StripDrawer({ scheduleId, strip, editable, locations, onClose }: {
+  scheduleId: string; strip: Strip; editable: boolean; locations: Resource[]; onClose: () => void;
+}) {
+  const { pid } = useProduct();
+  const act = useAction();
+  const [mins, setMins] = useState(strip.estimatedMinutes != null ? String(strip.estimatedMinutes) : "");
+  const [locId, setLocId] = useState(strip.locationResourceId ?? "");
+  const [note, setNote] = useState(strip.note ?? "");
+  const [status, setStatus] = useState<WorkStatus>(strip.status);
+
+  const save = async () => {
+    const r = await act.run(() => client.updateWork(pid, scheduleId, strip.workId, {
+      ...(editable ? {
+        estimatedMinutes: mins === "" ? undefined : Number(mins),
+        locationResourceId: locId || undefined,
+        clearLocation: !locId && !!strip.locationResourceId,
+      } : {}),
+      status,
+      note,
+      expectedVersion: strip.version,
+    }), "Strip updated");
+    if (r) onClose();
+  };
+
+  return (
+    <Drawer title={`Strip: Sc ${strip.sceneNumber ?? "—"}`} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={act.busy} onClick={save}>Save</Button></>}>
+      <p className="text-xs text-ink-muted">{strip.heading ?? strip.title}</p>
+      <ErrorBanner error={act.error} onDismiss={act.clear} />
+      <Field label="Estimated duration (minutes)" hint={editable ? "Feeds day overload checks" : "Locked schedule: branch to change plan"}>
+        <TextInput type="number" min={0} disabled={!editable} value={mins} placeholder="e.g. 90" onChange={(e) => setMins(e.target.value)} />
+      </Field>
+      <Field label="Shooting location" hint="Drives company-move checks and call sheet addresses">
+        <Select disabled={!editable} value={locId} onChange={(e) => setLocId(e.target.value)}>
+          <option value="">— unassigned —</option>
+          {locations.map((l) => <option key={l.id} value={l.id}>{l.name}{l.address ? ` (${l.address})` : ""}</option>)}
+        </Select>
+      </Field>
+      <Field label="Status">
+        <Select value={status} onChange={(e) => setStatus(e.target.value as WorkStatus)}>
+          {STATUS.map((s) => <option key={s} value={s}>{s === "NotShot" ? "Not shot" : s}</option>)}
+        </Select>
+      </Field>
+      <Field label="Strip note"><TextArea value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+    </Drawer>
   );
 }
 
@@ -238,7 +378,7 @@ function Unscheduled({ board, editable }: { board: Stripboard; editable: boolean
             className="flex items-center gap-2 border border-line bg-surface px-2 py-1.5 text-[12px]" style={{ borderLeft: `4px solid ${stripColor(s.setting, s.timeOfDay)}` }}>
             <SceneNo n={s.sceneNumber} />
             <span className="min-w-0 flex-1 truncate">{s.heading ?? s.title}<span className="block text-[11px] text-ink-faint">{s.pages} pg{s.cast.length ? ` · cast ${s.cast.join(",")}` : ""}</span></span>
-            {editable && day && <button className="text-[11px] underline underline-offset-4" onClick={() => add(s)} aria-label={`Schedule scene ${s.sceneNumber ?? s.title}`}>add</button>}
+            {editable && day && <button type="button" className="text-[11px] underline underline-offset-4" onClick={() => add(s)} aria-label={`Schedule scene ${s.sceneNumber ?? s.title}`}>add</button>}
           </li>
         ))}
         {board.unscheduled.length === 0 && <li className="py-6 text-center text-[11px] text-ok">Every scene is scheduled.</li>}

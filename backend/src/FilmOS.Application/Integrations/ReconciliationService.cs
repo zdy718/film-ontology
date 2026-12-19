@@ -109,9 +109,9 @@ public sealed class ReconciliationService(OntologyWriter w, ProjectAccess access
 
         foreach (var b in await Db.ExternalBindings.Where(b => b.CanonicalId == provisional.Id).ToListAsync(ct))
         {
-            var dup = await Db.ExternalBindings.AnyAsync(x => x.ConnectionId == b.ConnectionId && x.ExternalProjectKey == b.ExternalProjectKey && x.ExternalId == target.Id.ToString(), ct);
+            var dup = await Db.ExternalBindings.AnyAsync(x => x.ConnectionId == b.ConnectionId && x.ExternalProjectKey == b.ExternalProjectKey && x.CanonicalId == target.Id, ct);
             if (dup) b.Status = BindingStatus.Superseded;
-            else { b.CanonicalId = target.Id; b.ExternalId = target.Id.ToString(); }
+            else b.CanonicalId = target.Id;
         }
 
         // Accept the imported values onto the confirmed scene.

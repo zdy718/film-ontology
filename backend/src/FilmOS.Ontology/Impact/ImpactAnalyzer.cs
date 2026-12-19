@@ -57,20 +57,37 @@ public delegate Task<IReadOnlyList<ImpactEdge>> EdgeLoader(IReadOnlyCollection<G
 /// <summary>Bounded breadth-first impact traversal with visited IDs, rule IDs, paths and confidence (spec §18).</summary>
 public sealed class ImpactAnalyzer(IReadOnlyList<ImpactRule> rules)
 {
-    public async Task<ImpactReport> AnalyzeAsync(
+    public Task<ImpactReport> AnalyzeAsync(
         IReadOnlyDictionary<Guid, ObjectType> changed,
         IReadOnlySet<string> changedFields,
         EdgeLoader loadEdges,
         int maxDepth = 3,
         int maxNodes = 500,
+        CancellationToken ct = default) =>
+        AnalyzeAsync(
+            changed.ToDictionary(kv => kv.Key, kv => (kv.Value, changedFields)),
+            loadEdges,
+            maxDepth,
+            maxNodes,
+            ct);
+
+    /// <summary>
+    /// Per-object changed-field traversal so changes on one scene never falsely escalate unrelated scenes.
+    /// Within each BFS depth layer, a node discovered by multiple paths keeps the highest severity (and confidence).
+    /// </summary>
+    public async Task<ImpactReport> AnalyzeAsync(
+        IReadOnlyDictionary<Guid, (ObjectType Type, IReadOnlySet<string> ChangedFields)> changed,
+        EdgeLoader loadEdges,
+        int maxDepth = 3,
+        int maxNodes = 500,
         CancellationToken ct = default)
     {
-        var visited = new HashSet<Guid>(changed.Keys);
+        var settled = new HashSet<Guid>(changed.Keys);
         var results = new Dictionary<Guid, ImpactedObject>();
         var paths = changed.Keys.ToDictionary(id => id, _ => (IReadOnlyList<ImpactStep>)[]);
         var classAt = changed.Keys.ToDictionary(id => id, _ => ImpactClass.DefinitelyStale);
         var confAt = changed.Keys.ToDictionary(id => id, _ => 1.0);
-        var types = new Dictionary<Guid, ObjectType>(changed);
+        var types = changed.ToDictionary(kv => kv.Key, kv => kv.Value.Type);
         var frontier = changed.Keys.ToList();
         var truncated = false;
 
@@ -78,40 +95,63 @@ public sealed class ImpactAnalyzer(IReadOnlyList<ImpactRule> rules)
         {
             var edges = await loadEdges(frontier, ct);
             var frontierSet = frontier.ToHashSet();
+            var layerDiscovered = new HashSet<Guid>();
             var next = new List<Guid>();
             foreach (var edge in edges)
             {
                 foreach (var (from, to, fromType, toType, dir) in Orientations(edge, frontierSet))
                 {
-                    if (visited.Contains(to)) continue;
-                    var rule = rules.FirstOrDefault(r =>
-                        r.FromType == fromType && r.RelationType == edge.RelationType && r.Direction == dir);
-                    if (rule is null) continue;
+                    if (settled.Contains(to)) continue;
+                    var matchingRules = rules.Where(r =>
+                        r.FromType == fromType && r.RelationType == edge.RelationType && r.Direction == dir).ToList();
+                    if (matchingRules.Count == 0) continue;
 
-                    // Field triggers only matter for the first hop from the directly changed objects.
-                    var cls = rule.TriggerFields is null || depth > 1 || rule.TriggerFields.Overlaps(changedFields)
-                        ? rule.Class
-                        : rule.FallbackClass;
-                    // Never exceed the parent's classification; degrade with distance.
-                    cls = (ImpactClass)Math.Min((int)cls, (int)classAt[from]);
-                    if (depth >= 2 && cls == ImpactClass.DefinitelyStale) cls = ImpactClass.PotentiallyAffected;
-                    if (depth >= 3) cls = ImpactClass.Informational;
-                    var conf = Math.Round(confAt[from] * rule.Confidence, 3);
+                    var fieldsForFrom = depth == 1 && changed.TryGetValue(from, out var srcInfo)
+                        ? srcInfo.ChangedFields
+                        : null;
 
-                    var step = new ImpactStep(from, to, edge.RelationType, edge.RelationId, rule.RuleId);
-                    var path = paths[from].Append(step).ToList();
-                    visited.Add(to);
-                    types[to] = toType;
-                    paths[to] = path;
-                    classAt[to] = cls;
-                    confAt[to] = conf;
-                    results[to] = new ImpactedObject(to, toType, cls, depth, conf, rule.Reason, path);
-                    next.Add(to);
+                    foreach (var rule in matchingRules)
+                    {
+                        // Field triggers only matter for the first hop from the directly changed object.
+                        var cls = rule.TriggerFields is null || depth > 1 || (fieldsForFrom is not null && rule.TriggerFields.Overlaps(fieldsForFrom))
+                            ? rule.Class
+                            : rule.FallbackClass;
+                        // Never exceed the parent's classification; degrade with distance.
+                        cls = (ImpactClass)Math.Min((int)cls, (int)classAt[from]);
+                        if (depth >= 2 && cls == ImpactClass.DefinitelyStale) cls = ImpactClass.PotentiallyAffected;
+                        if (depth >= 3) cls = ImpactClass.Informational;
+                        var conf = Math.Round(confAt[from] * rule.Confidence, 3);
 
-                    if (results.Count >= maxNodes) { truncated = true; break; }
+                        var step = new ImpactStep(from, to, edge.RelationType, edge.RelationId, rule.RuleId);
+                        var path = paths[from].Append(step).ToList();
+
+                        if (results.TryGetValue(to, out var existing))
+                        {
+                            // Upgrade if another path at this same BFS depth produces a stricter classification or higher confidence.
+                            if ((int)cls > (int)existing.Class || (cls == existing.Class && conf > existing.Confidence))
+                            {
+                                paths[to] = path;
+                                classAt[to] = cls;
+                                confAt[to] = conf;
+                                results[to] = new ImpactedObject(to, toType, cls, depth, conf, rule.Reason, path);
+                            }
+                            continue;
+                        }
+
+                        if (results.Count >= maxNodes) { truncated = true; break; }
+                        layerDiscovered.Add(to);
+                        types[to] = toType;
+                        paths[to] = path;
+                        classAt[to] = cls;
+                        confAt[to] = conf;
+                        results[to] = new ImpactedObject(to, toType, cls, depth, conf, rule.Reason, path);
+                        next.Add(to);
+                    }
+                    if (truncated) break;
                 }
                 if (truncated) break;
             }
+            settled.UnionWith(layerDiscovered);
             if (truncated) break;
             frontier = next;
         }

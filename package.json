@@ -22,6 +22,7 @@
     "api": "dotnet run --project backend/src/FilmOS.Api --launch-profile http",
     "test:backend": "dotnet test backend/FilmOS.sln",
     "seed:demo": "node scripts/seed-demo.mjs",
-    "seed:production": "node scripts/seed-production.mjs"
+    "seed:production": "node scripts/seed-production.mjs",
+    "sdk:generate": "node scripts/generate-sdk-types.mjs"
   }
 }

@@ -47,10 +47,10 @@ public sealed record DeriveResult(bool Applied, IReadOnlyList<DerivedChange> Cha
 
 public sealed record LineComparison(string AccountCode, string Description, string Department, decimal? EstimateA, decimal? EstimateB, decimal? Delta, string Change);
 
-public sealed record DepartmentDelta(string Department, decimal EstimateA, decimal EstimateB, decimal Delta);
+public sealed record DepartmentDelta(string Department, decimal EstimateA, decimal EstimateB, decimal? Delta);
 
-public sealed record BudgetComparisonDto(BudgetSummaryDto A, BudgetSummaryDto B, decimal TotalDelta, bool Comparable, IReadOnlyList<DepartmentDelta> Departments,
-    IReadOnlyList<LineComparison> Lines);
+public sealed record BudgetComparisonDto(BudgetSummaryDto A, BudgetSummaryDto B, decimal? TotalDelta, bool Comparable, IReadOnlyList<DepartmentDelta> Departments,
+    IReadOnlyList<LineComparison> Lines, string? NonComparableReason = null);
 
 /// <summary>
 /// Budget Manager (spec §21): planning estimates with traceable arithmetic, not accounting. Unknown rates stay unknown;
@@ -259,32 +259,50 @@ public sealed class BudgetService(OntologyWriter w, ProjectAccess access, Schedu
     {
         var ra = await ReportAsync(projectId, a, ct);
         var rb = await ReportAsync(projectId, b, ct);
+        var sameCurrency = ra.Budget.Currency == rb.Budget.Currency;
         var lines = new List<LineComparison>();
-        var bByKey = rb.Lines.GroupBy(Key).ToDictionary(g => g.Key, g => g.ToList());
+        var remainingB = new List<BudgetLineDto>(rb.Lines);
+
+        BudgetLineDto? TakeMatch(BudgetLineDto la)
+        {
+            // Prefer exact AccountCode + Description, then ResourceId + AccountCode, then unique AccountCode + Department.
+            var idx = remainingB.FindIndex(lb => lb.AccountCode == la.AccountCode && string.Equals(lb.Description, la.Description, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0 && la.ResourceId is not null)
+                idx = remainingB.FindIndex(lb => lb.AccountCode == la.AccountCode && lb.ResourceId == la.ResourceId);
+            if (idx < 0)
+            {
+                var sameCode = remainingB.Where(lb => lb.AccountCode == la.AccountCode && lb.Department == la.Department).ToList();
+                if (sameCode.Count == 1) idx = remainingB.IndexOf(sameCode[0]);
+            }
+            if (idx < 0) return null;
+            var match = remainingB[idx];
+            remainingB.RemoveAt(idx);
+            return match;
+        }
+
         foreach (var la in ra.Lines)
         {
-            if (bByKey.TryGetValue(Key(la), out var list) && list.Count > 0)
+            var lb = TakeMatch(la);
+            if (lb is not null)
             {
-                var lb = list[0];
-                list.RemoveAt(0);
-                var delta = la.Estimate is { } x && lb.Estimate is { } y ? y - x : (decimal?)null;
-                lines.Add(new LineComparison(la.AccountCode, la.Description, la.Department, la.Estimate, lb.Estimate, delta,
-                    la.Estimate == lb.Estimate && la.Quantity == lb.Quantity ? "same" : "changed"));
+                var delta = sameCurrency && la.Estimate is { } x && lb.Estimate is { } y ? y - x : (decimal?)null;
+                var unchanged = sameCurrency && la.Estimate == lb.Estimate && la.Quantity == lb.Quantity && la.UnitRate == lb.UnitRate;
+                lines.Add(new LineComparison(la.AccountCode, lb.Description, la.Department, la.Estimate, lb.Estimate, delta, unchanged ? "same" : "changed"));
             }
-            else lines.Add(new LineComparison(la.AccountCode, la.Description, la.Department, la.Estimate, null, la.Estimate is { } e ? -e : null, "removed"));
+            else lines.Add(new LineComparison(la.AccountCode, la.Description, la.Department, la.Estimate, null, sameCurrency && la.Estimate is { } e ? -e : null, "removed"));
         }
-        foreach (var lb in bByKey.Values.SelectMany(v => v))
-            lines.Add(new LineComparison(lb.AccountCode, lb.Description, lb.Department, null, lb.Estimate, lb.Estimate, "added"));
+        foreach (var lb in remainingB)
+            lines.Add(new LineComparison(lb.AccountCode, lb.Description, lb.Department, null, lb.Estimate, sameCurrency ? lb.Estimate : null, "added"));
         var depts = ra.Departments.Select(d => d.Department).Union(rb.Departments.Select(d => d.Department)).Select(dep =>
         {
             var ea = ra.Departments.FirstOrDefault(d => d.Department == dep)?.Estimate ?? 0;
             var eb = rb.Departments.FirstOrDefault(d => d.Department == dep)?.Estimate ?? 0;
-            return new DepartmentDelta(dep, ea, eb, eb - ea);
+            return new DepartmentDelta(dep, ea, eb, sameCurrency ? eb - ea : (decimal?)null);
         }).OrderBy(d => d.Department).ToList();
-        var comparable = ra.Budget.Currency == rb.Budget.Currency;
-        return new BudgetComparisonDto(ra.Budget, rb.Budget, rb.Budget.Totals.Total - ra.Budget.Totals.Total, comparable && ra.Budget.Totals.Complete && rb.Budget.Totals.Complete,
-            depts, lines.OrderBy(l => l.AccountCode).ToList());
-        static string Key(BudgetLineDto l) => $"{l.AccountCode}|{l.Description}";
+        var complete = ra.Budget.Totals.Complete && rb.Budget.Totals.Complete;
+        var reason = !sameCurrency ? "currency_mismatch" : !complete ? "unknown_rates" : null;
+        return new BudgetComparisonDto(ra.Budget, rb.Budget, sameCurrency ? rb.Budget.Totals.Total - ra.Budget.Totals.Total : (decimal?)null,
+            sameCurrency && complete, depts, lines.OrderBy(l => l.AccountCode).ToList(), reason);
     }
 
     /// <summary>

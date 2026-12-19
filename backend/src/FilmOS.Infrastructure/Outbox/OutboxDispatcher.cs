@@ -98,4 +98,21 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, OutboxOptions 
         await tx.CommitAsync(ct);
         return batch.Count;
     }
+
+    /// <summary>Resets attempts on dead-lettered messages so they can be re-dispatched (spec §39).</summary>
+    public async Task<int> ReplayDeadLettersAsync(Guid projectId, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FilmOsDbContext>();
+        var dead = await db.Outbox
+            .Where(m => m.ProjectId == projectId && m.ProcessedAt == null && m.Attempts >= options.MaxAttempts)
+            .ToListAsync(ct);
+        foreach (var m in dead)
+        {
+            m.Attempts = 0;
+            m.LastError = null;
+        }
+        if (dead.Count > 0) await db.SaveChangesAsync(ct);
+        return dead.Count;
+    }
 }

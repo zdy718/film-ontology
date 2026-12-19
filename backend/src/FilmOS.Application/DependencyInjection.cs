@@ -14,6 +14,7 @@ public static class DependencyInjection
     {
         s.AddScoped<RequestContext>();
         s.AddScoped<ProjectAccess>();
+        s.AddScoped<IProjectAuthorizer>(sp => sp.GetRequiredService<ProjectAccess>());
         s.AddScoped<OntologyWriter>();
         s.AddScoped<Idempotency>();
         s.AddScoped<UserService>();

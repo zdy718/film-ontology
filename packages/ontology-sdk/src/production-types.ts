@@ -63,7 +63,7 @@ export interface Resource {
 }
 export interface ResourceInput {
   category?: ResourceCategory; name?: string; department?: string; role?: string; characterId?: Guid; contact?: string; address?: string; unit?: string;
-  rate?: number; currency?: string; status?: ResourceStatus; notes?: string; expectedVersion?: number;
+  rate?: number; currency?: string; status?: ResourceStatus; notes?: string; clearRate?: boolean; expectedVersion?: number;
 }
 export type ReviewState = "Proposed" | "Confirmed" | "Rejected";
 export interface Allocation { id: Guid; resourceId: Guid; resourceName: string; quantity: number; notes: string | null }
@@ -139,8 +139,9 @@ export interface CostInput { budgetLineId?: Guid; kind?: "Commitment" | "Actual"
 export interface DerivedChange { lineId: Guid; accountCode: string; description: string; oldQuantity: number; newQuantity: number; basis: string }
 export interface DeriveResult { applied: boolean; changes: DerivedChange[]; notes: string[] }
 export interface BudgetComparison {
-  a: BudgetSummary; b: BudgetSummary; totalDelta: number; comparable: boolean;
-  departments: { department: string; estimateA: number; estimateB: number; delta: number }[];
+  a: BudgetSummary; b: BudgetSummary; totalDelta: number | null; comparable: boolean;
+  nonComparableReason?: "currency_mismatch" | "unknown_rates" | null;
+  departments: { department: string; estimateA: number; estimateB: number; delta: number | null }[];
   lines: { accountCode: string; description: string; department: string; estimateA: number | null; estimateB: number | null; delta: number | null; change: "same" | "changed" | "added" | "removed" }[];
 }
 

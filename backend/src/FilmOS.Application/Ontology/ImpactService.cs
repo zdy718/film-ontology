@@ -11,6 +11,8 @@ namespace FilmOS.Application.Ontology;
 
 public sealed record SceneChangePreviewRequest(Guid SceneId, string? ProposedHeading, List<string>? ChangedFields, int? MaxDepth);
 
+public sealed record ObjectChangePreviewRequest(Guid ObjectId, string? ChangeKind, List<string>? ChangedFields, int? MaxDepth);
+
 public sealed record SceneDiff(Guid SceneId, string Title, string Change, IReadOnlyList<string> ChangedFields, string? OldHeading, string? NewHeading,
     int? OldOrdinal, int? NewOrdinal);
 
@@ -42,7 +44,39 @@ public sealed class ImpactService(FilmOsDbContext db, ProjectAccess access, Obje
             if (!string.Equals(a.TimeOfDay, b.TimeOfDay, StringComparison.OrdinalIgnoreCase)) fields.Add("timeOfDay");
         }
         var diff = new SceneDiff(scene.Id, scene.Title, "proposed", fields.ToList(), scene.Heading, req.ProposedHeading ?? scene.Heading, null, null);
-        return await AnalyzeAsync(projectId, [diff], fields, req.MaxDepth ?? 3, ct);
+        return await AnalyzeAsync(projectId, [diff], req.MaxDepth ?? 3, ct);
+    }
+
+    /// <summary>Simulate a change (e.g. retirement, removal, reschedule) on any registered ontology object.</summary>
+    public async Task<ImpactPreviewDto> PreviewObjectChangeAsync(Guid projectId, ObjectChangePreviewRequest req, CancellationToken ct)
+    {
+        await access.ReadAsync(projectId, ct);
+        var reg = await db.OntologyObjects.AsNoTracking().FirstOrDefaultAsync(o => o.ProjectId == projectId && o.Id == req.ObjectId, ct)
+                  ?? throw new NotFoundException("Object", req.ObjectId);
+        var summaries = await directory.SummariesAsync(projectId, [req.ObjectId], ct);
+        if (!summaries.TryGetValue(req.ObjectId, out var summary)) throw new NotFoundException("Object", req.ObjectId);
+        var fields = new HashSet<string>(req.ChangedFields ?? [req.ChangeKind ?? "status"], StringComparer.Ordinal);
+        var maxDepth = Math.Clamp(req.MaxDepth ?? 3, 1, 4);
+        var changed = new Dictionary<Guid, (ObjectType Type, IReadOnlySet<string> ChangedFields)>
+        {
+            [req.ObjectId] = (reg.ObjectType, fields),
+        };
+        var report = await Analyzer.AnalyzeAsync(changed, (frontier, token) => LoadEdgesAsync(projectId, frontier, token), maxDepth, 500, ct);
+        var titles = await ResolveTitlesAsync(projectId, report.Impacted, ct);
+        var impacted = report.Impacted.Select(i => new ImpactItemDto(i.ObjectId, i.ObjectType.ToString(), titles.GetValueOrDefault(i.ObjectId, i.ObjectId.ToString()),
+            i.Class.ToString(), i.Depth, i.Confidence, i.Reason, i.Path)).ToList();
+        var affectedSceneDiffs = new List<SceneDiff>();
+        if (reg.ObjectType == ObjectType.Scene)
+            affectedSceneDiffs.Add(new SceneDiff(req.ObjectId, summary.Title, req.ChangeKind ?? "proposed", fields.ToList(), summary.Subtitle, null, null, null));
+        else
+        {
+            foreach (var sc in impacted.Where(i => i.ObjectType == nameof(ObjectType.Scene)))
+                affectedSceneDiffs.Add(new SceneDiff(sc.ObjectId, sc.Title, "indirect", fields.ToList(), null, null, null, null));
+        }
+        var unknowns = await UnknownsAsync(projectId, ct);
+        return new ImpactPreviewDto(
+            [new SceneDiff(req.ObjectId, $"{summary.Type}: {summary.Title}", req.ChangeKind ?? "proposed", fields.ToList(), summary.Subtitle, null, null, null)],
+            impacted, report.Truncated, maxDepth, unknowns, await OperationalAsync(projectId, affectedSceneDiffs, ct));
     }
 
     /// <summary>Semantic diff between a screenplay revision and its parent, then impact traversal.</summary>
@@ -55,7 +89,6 @@ public sealed class ImpactService(FilmOsDbContext db, ProjectAccess access, Obje
         var titles = await db.Scenes.AsNoTracking().Where(s => s.ProjectId == projectId).ToDictionaryAsync(s => s.Id, s => s.Title, ct);
 
         var diffs = new List<SceneDiff>();
-        var allFields = new HashSet<string>();
         var before = parent.GroupBy(p => p.SceneId).ToDictionary(g => g.Key, g => g.First());
         var after = current.GroupBy(p => p.SceneId).ToDictionary(g => g.Key, g => g.First());
         foreach (var c in after.Values)
@@ -81,32 +114,65 @@ public sealed class ImpactService(FilmOsDbContext db, ProjectAccess access, Obje
             var moved = parent.IndexOf(p) != current.IndexOf(c);
             if (f.Count == 0 && !moved) continue;
             diffs.Add(new SceneDiff(c.SceneId, title, f.Count == 0 ? "moved" : moved ? "modified_and_moved" : "modified", f, p.Heading, c.Heading, p.Ordinal, c.Ordinal));
-            foreach (var x in f) allFields.Add(x);
         }
         foreach (var p in before.Values.Where(p => !after.ContainsKey(p.SceneId)))
-            diffs.Add(new SceneDiff(p.SceneId, titles.GetValueOrDefault(p.SceneId, p.Heading), "missing", [], p.Heading, null, p.Ordinal, null));
+            diffs.Add(new SceneDiff(p.SceneId, titles.GetValueOrDefault(p.SceneId, p.Heading), "missing", ["status"], p.Heading, null, p.Ordinal, null));
 
         var changedOnly = diffs.Where(d => d.Change is "modified" or "modified_and_moved" or "missing").ToList();
-        var result = await AnalyzeAsync(projectId, changedOnly, allFields, maxDepth ?? 3, ct);
+        var result = await AnalyzeAsync(projectId, changedOnly, maxDepth ?? 3, ct);
         return result with { Diff = diffs };
     }
 
-    private async Task<ImpactPreviewDto> AnalyzeAsync(Guid projectId, List<SceneDiff> diffs, IReadOnlySet<string> fields, int maxDepth, CancellationToken ct)
+    private async Task<ImpactPreviewDto> AnalyzeAsync(Guid projectId, List<SceneDiff> diffs, int maxDepth, CancellationToken ct)
     {
         maxDepth = Math.Clamp(maxDepth, 1, 4);
-        var changed = diffs.ToDictionary(d => d.SceneId, _ => ObjectType.Scene);
-        var report = await Analyzer.AnalyzeAsync(changed, fields, (frontier, token) => LoadEdgesAsync(projectId, frontier, token), maxDepth, 500, ct);
-        var titles = await directory.TitlesAsync(projectId, report.Impacted.Select(i => i.ObjectId).ToList(), ct);
+        var changed = new Dictionary<Guid, (ObjectType Type, IReadOnlySet<string> ChangedFields)>();
+        foreach (var d in diffs)
+        {
+            var set = new HashSet<string>(d.ChangedFields, StringComparer.Ordinal);
+            if (changed.TryGetValue(d.SceneId, out var prev))
+            {
+                var merged = new HashSet<string>(prev.ChangedFields, StringComparer.Ordinal);
+                merged.UnionWith(set);
+                changed[d.SceneId] = (ObjectType.Scene, merged);
+            }
+            else changed[d.SceneId] = (ObjectType.Scene, set);
+        }
+        var report = await Analyzer.AnalyzeAsync(changed, (frontier, token) => LoadEdgesAsync(projectId, frontier, token), maxDepth, 500, ct);
+        var titles = await ResolveTitlesAsync(projectId, report.Impacted, ct);
         var impacted = report.Impacted.Select(i => new ImpactItemDto(i.ObjectId, i.ObjectType.ToString(), titles.GetValueOrDefault(i.ObjectId, i.ObjectId.ToString()),
             i.Class.ToString(), i.Depth, i.Confidence, i.Reason, i.Path)).ToList();
 
+        var unknowns = await UnknownsAsync(projectId, ct);
+        return new ImpactPreviewDto(diffs, impacted, report.Truncated, maxDepth, unknowns, await OperationalAsync(projectId, diffs, ct));
+    }
+
+    private async Task<Dictionary<Guid, string>> ResolveTitlesAsync(Guid projectId, IReadOnlyList<ImpactedObject> impacted, CancellationToken ct)
+    {
+        var nonClipIds = impacted.Where(i => i.ObjectType != ObjectType.Clip).Select(i => i.ObjectId).ToList();
+        var titles = nonClipIds.Count > 0 ? await directory.TitlesAsync(projectId, nonClipIds, ct) : new Dictionary<Guid, string>();
+        var clipIds = impacted.Where(i => i.ObjectType == ObjectType.Clip).Select(i => i.ObjectId).Distinct().ToList();
+        if (clipIds.Count > 0)
+        {
+            var clipTitles = await (from c in db.EditorialClips.AsNoTracking()
+                                    where c.ProjectId == projectId && clipIds.Contains(c.Id)
+                                    join s in db.EditorialSequences.AsNoTracking() on c.SequenceId equals s.Id
+                                    select new { c.Id, Title = $"{c.Label} ({s.Name} · {c.TrackId})" })
+                .ToDictionaryAsync(x => x.Id, x => x.Title, ct);
+            foreach (var kv in clipTitles) titles[kv.Key] = kv.Value;
+        }
+        return titles;
+    }
+
+    private async Task<List<string>> UnknownsAsync(Guid projectId, CancellationToken ct)
+    {
         // Spec §38: do not fabricate. Say what is unknown because the data is absent.
         var unknowns = new List<string>();
         var hasRequirements = await db.OntologyObjects.AnyAsync(o => o.ProjectId == projectId && o.ObjectType == ObjectType.Requirement, ct);
         if (!hasRequirements) unknowns.Add("No production requirements exist yet; the impact on schedule, budget and resources is unknown, not zero.");
         var hasShots = await db.OntologyObjects.AnyAsync(o => o.ProjectId == projectId && o.ObjectType == ObjectType.Shot, ct);
         if (!hasShots) unknowns.Add("No shot plans exist yet; the impact on coverage is unknown.");
-        return new ImpactPreviewDto(diffs, impacted, report.Truncated, maxDepth, unknowns, await OperationalAsync(projectId, diffs, ct));
+        return unknowns;
     }
 
     /// <summary>Planned production work touching the changed scenes: schedule strips, issued call sheets, budget lines, takes, cuts.</summary>
@@ -159,6 +225,18 @@ public sealed class ImpactService(FilmOsDbContext db, ProjectAccess access, Obje
             .Where(i => i.ProjectId == projectId && i.SceneId != null && ids.Contains(i.SceneId!.Value))
             .Select(i => new ImpactEdge(i.Id, DefaultImpactRules.Places, i.Id, i.SceneId!.Value, ObjectType.NarrativeItem, ObjectType.Scene))
             .ToListAsync(ct);
-        return [.. rels, .. placements];
+        var clipRows = await db.EditorialClips.AsNoTracking()
+            .Where(c => c.ProjectId == projectId && c.SourceObjectId != null && ids.Contains(c.SourceObjectId!.Value) &&
+                        (c.SourceType == nameof(ObjectType.Scene) || c.SourceType == nameof(ObjectType.Shot)))
+            .Select(c => new { c.Id, SourceId = c.SourceObjectId!.Value, c.SourceType })
+            .ToListAsync(ct);
+        var clipEdges = clipRows.Select(c => new ImpactEdge(
+            c.Id,
+            DefaultImpactRules.ClipUses,
+            c.Id,
+            c.SourceId,
+            ObjectType.Clip,
+            c.SourceType == nameof(ObjectType.Shot) ? ObjectType.Shot : ObjectType.Scene)).ToList();
+        return [.. rels, .. placements, .. clipEdges];
     }
 }
