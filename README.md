@@ -29,6 +29,14 @@ Prerequisites: .NET SDK 9, Node 22+, Docker.
 
 ```sh
 npm install
+npm run dev              # everything: PostgreSQL (Docker), API and all nine apps in one terminal; Ctrl+C stops it all
+                         #   npm run dev -- planner budget   only some apps (plus database and API)
+                         #   npm run dev -- --no-api         apps only
+```
+
+Or start the pieces one at a time:
+
+```sh
 npm run db:up            # PostgreSQL 17 in Docker
 npm run api              # http://localhost:5080 (auto-migrates in Development; OpenAPI at /openapi/v1.json)
 npm run dev:composer     # http://localhost:3000

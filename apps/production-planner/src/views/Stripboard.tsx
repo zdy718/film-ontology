@@ -29,7 +29,7 @@ export function StripboardView() {
         description={b ? <>{b.schedule.dayCount} days · {b.schedule.scheduledScenes}/{b.schedule.totalScenes} scenes scheduled · {b.schedule.firstDate && `${formatDate(b.schedule.firstDate)} – ${formatDate(b.schedule.lastDate)}`}</> : "Loading…"}
         actions={
           <>
-            <Select aria-label="Schedule version" value={sid ?? ""} onChange={(e) => go("stripboard", e.target.value)} className="w-56">
+            <Select aria-label="Schedule version" value={sid ?? ""} onChange={(e) => go("stripboard", e.target.value)} className="w-96">
               {list.data?.map((s) => <option key={s.id} value={s.id}>{s.label} · {s.state.toLowerCase()}</option>)}
             </Select>
             {canEdit && b && (
@@ -189,13 +189,13 @@ function StripCard({ strip, board, editable, issues, onUp, onDown }: { strip: St
           {strip.cast.length > 0 && <p className="text-ink-muted">{strip.cast.map((n) => `${n}. ${board.cast.find((c) => c.number === n)?.character}`).join(" · ")}</p>}
           {canEdit && (
             <div className="flex flex-wrap items-center gap-2">
-              <Select aria-label="Strip status" className="h-7 w-28 text-[11px]" value={strip.status}
+              <Select aria-label="Strip status" className="h-7 w-32 pl-2 pr-6 text-[11px]" value={strip.status}
                 onChange={(e) => act.run(() => client.updateWork(pid, board.schedule.id, strip.workId, { status: e.target.value as WorkStatus }), "Status updated")}>
                 {STATUS.map((s) => <option key={s} value={s}>{s === "NotShot" ? "not shot" : s.toLowerCase()}</option>)}
               </Select>
               {editable && (
                 <>
-                  <Select aria-label="Move to day" className="h-7 w-24 text-[11px]" value=""
+                  <Select aria-label="Move to day" className="h-7 w-32 pl-2 pr-6 text-[11px]" value=""
                     onChange={(e) => e.target.value && act.run(() => client.moveWork(pid, board.schedule.id, strip.workId, { shootingDayId: e.target.value }), "Strip moved")}>
                     <option value="">move to…</option>
                     {board.days.map((d) => <option key={d.id} value={d.id}>day {d.dayNumber}</option>)}

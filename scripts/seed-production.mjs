@@ -329,7 +329,7 @@ const DAYS = [
   { date: "2026-12-14", call: "05:00:00", wrap: "17:00:00", sunrise: "07:27", sunset: "16:52", weather: "Fog clearing, 7°C", scenes: [19, 17], notes: "Dawn at the lighthouse: crew call 05:00, shoot from 06:50. Then sheriff substation." },
   { date: "2026-12-21", call: "08:00:00", wrap: "20:00:00", sunrise: "07:31", sunset: "16:55", weather: "Indoor tank", scenes: [22, 13], notes: "Marine stage. Safety divers and stunt coordinator required. Pickup: remaining scene 13 driving shots." },
 ];
-const board0 = await post(`${P}/schedules`, { label: "Shooting schedule (locked)", notes: "Seven days including the tank pickup.", workdayMinutes: 720 });
+const board0 = await post(`${P}/schedules`, { label: "Shooting schedule", notes: "Seven days including the tank pickup.", workdayMinutes: 720 });
 const sid = board0.schedule.id;
 const minutesFor = (sceneId) => 30 + Math.round((EIGHTHS[sceneId] / 8) * 70);
 const work = {}; // `${day}-${scene}` -> workId

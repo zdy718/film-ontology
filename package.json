@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "dev:composer": "npm run dev -w @filmos/narrative-composer",
     "dev:studio": "npm run dev -w @filmos/ontology-studio",
     "dev:writer": "npm run dev -w @filmos/screenwriter",

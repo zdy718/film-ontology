@@ -48,10 +48,30 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-const inputBase = "w-full border border-line bg-canvas px-2.5 py-1.5 text-[13px] text-ink placeholder:text-ink-faint hover:border-line-strong focus:border-ink focus:outline-none";
-export const TextInput = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputBase, p.className)} />;
-export const TextArea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputBase, "min-h-20", p.className)} />;
-export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputBase, "pr-7", p.className)} />;
+const inputBase = "border border-line bg-canvas text-ink placeholder:text-ink-faint hover:border-line-strong focus:border-ink focus:outline-none";
+
+/**
+ * Size defaults a caller may override. `cx` only concatenates, so if both `h-8` and `h-7` were present the stylesheet's
+ * order would decide (and text could end up clipped). A default is dropped when the caller's className has a class
+ * from the same group.
+ */
+const SIZE_GROUPS: [RegExp, string][] = [
+  [/(^|\s)(!?)w-/, "w"], [/(^|\s)(!?)h-/, "h"], [/(^|\s)(!?)p[xlr]?-/, "px"], [/(^|\s)(!?)p[yt]?-/, "py"],
+  [/(^|\s)(!?)text-(\[\d|xs|sm|base|lg|xl)/, "text"], [/(^|\s)(!?)leading-/, "leading"],
+];
+function sized(defaults: Record<string, string>, className?: string) {
+  const own = className ?? "";
+  const keep = Object.entries(defaults).filter(([group]) => !SIZE_GROUPS.some(([re, g]) => g === group && re.test(own))).map(([, c]) => c);
+  return cx(inputBase, ...keep, own);
+}
+const fieldSize = { w: "w-full", px: "px-2.5", py: "py-1.5", text: "text-[13px]" };
+
+export const TextInput = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={sized(fieldSize, p.className)} />;
+export const TextArea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={sized({ ...fieldSize, h: "min-h-20" }, p.className)} />;
+/** Selects are centred by height, not vertical padding, so a compact `h-7` never pushes the text out of the box. */
+export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => (
+  <select {...p} className={sized({ w: "w-full", h: "h-[34px]", px: "pl-2.5 pr-7", py: "py-0", text: "text-[13px]", leading: "leading-normal" }, p.className)} />
+);
 
 // ---------- Status ----------
 type Tone = "neutral" | "accent" | "ok" | "warn" | "danger";
@@ -308,7 +328,7 @@ export function usePreference<T extends string>(key: string, initial: T): [T, (v
   return [v, setV];
 }
 
-const prefSelect = "!w-auto !border-transparent !bg-transparent !px-1 !py-0.5 !text-[12px] text-ink-muted hover:!border-line hover:text-ink";
+const prefSelect = "!w-auto !h-6 !border-transparent !bg-transparent !pl-1 !pr-5 !py-0 !text-[12px] text-ink-muted hover:!border-line hover:text-ink";
 
 export function AccessibilitySettings() {
   const [motion, setMotion] = usePreference<"system" | "reduced">("motion", "system");
