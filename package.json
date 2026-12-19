@@ -1,15 +1,26 @@
 {
   "name": "film-os",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev:composer": "npm run dev -w @filmos/narrative-composer",
     "dev:studio": "npm run dev -w @filmos/ontology-studio",
+    "dev:writer": "npm run dev -w @filmos/screenwriter",
+    "dev:precut": "npm run dev -w @filmos/precut",
+    "dev:director": "npm run dev -w @filmos/directors-studio",
+    "dev:planner": "npm run dev -w @filmos/production-planner",
+    "dev:budget": "npm run dev -w @filmos/budget-manager",
+    "dev:set": "npm run dev -w @filmos/set-operations",
+    "dev:post": "npm run dev -w @filmos/post-studio",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db:up": "docker compose -f infra/docker-compose.yml up -d postgres",
     "api": "dotnet run --project backend/src/FilmOS.Api --launch-profile http",
     "test:backend": "dotnet test backend/FilmOS.sln",
-    "seed:demo": "node scripts/seed-demo.mjs"
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "seed:production": "node scripts/seed-production.mjs"
   }
 }

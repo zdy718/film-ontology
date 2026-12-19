@@ -19,7 +19,7 @@ public sealed class SystemClock : IClock
     public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
 }
 
-public sealed class FilmOsDbContext(DbContextOptions<FilmOsDbContext> options, IClock clock) : DbContext(options)
+public sealed partial class FilmOsDbContext(DbContextOptions<FilmOsDbContext> options, IClock clock) : DbContext(options)
 {
     // Kernel
     public DbSet<UserAccount> Users => Set<UserAccount>();
@@ -318,6 +318,8 @@ public sealed class FilmOsDbContext(DbContextOptions<FilmOsDbContext> options, I
             e.HasOne<ImportRun>().WithMany().HasForeignKey(x => x.ImportRunId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.ProjectId, x.Status });
         });
+
+        ConfigureProduction(m);
     }
 
     /// <summary>Typed ontology table whose (project_id, id) must exist in ontology_objects.</summary>

@@ -17,10 +17,10 @@ export interface ClientOptions {
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 /** Thin typed client for the ontology engine. Commands carry expectedVersion; reads are plain REST. */
-export class FilmOsClient {
+export class CoreClient {
   constructor(private readonly opts: ClientOptions) {}
 
-  private async request<R>(method: string, path: string, body?: unknown, query?: Query, headers?: Record<string, string>): Promise<R> {
+  protected async request<R>(method: string, path: string, body?: unknown, query?: Query, headers?: Record<string, string>): Promise<R> {
     const qs = query
       ? "?" + Object.entries(query).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&")
       : "";
@@ -41,7 +41,16 @@ export class FilmOsClient {
     return data as R;
   }
 
-  private p(projectId: string) {
+  protected authHeaders(): Record<string, string> {
+    const user = this.opts.getUserId();
+    return user ? { "X-FilmOS-User": user } : {};
+  }
+
+  protected url(path: string) {
+    return `${this.opts.baseUrl ?? ""}${path}`;
+  }
+
+  protected p(projectId: string) {
     return `/api/projects/${projectId}`;
   }
 

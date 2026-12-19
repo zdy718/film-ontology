@@ -1,3 +1,5 @@
 export * from "./types";
-export { FilmOsClient, ApiError, type ClientOptions } from "./client";
+export * from "./production-types";
+export { ApiError, CoreClient, type ClientOptions } from "./client";
+export { FilmOsClient } from "./production-client";
 export { useDevSession, client } from "./session";

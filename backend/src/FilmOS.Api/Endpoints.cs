@@ -189,6 +189,8 @@ public static class Endpoints
         ox.MapGet("/graph", (Guid projectId, Guid root, int? depth, int? maxNodes, ExplorerService s, CancellationToken ct) =>
             s.GraphAsync(projectId, root, depth ?? 2, maxNodes ?? 200, ct));
         ox.MapGet("/audit", (Guid projectId, Guid? objectId, int? limit, ExplorerService s, CancellationToken ct) => s.AuditAsync(projectId, objectId, limit ?? 100, ct));
+
+        p.MapProductionEndpoints();
     }
 
     private static string? Header(HttpRequest http, string name) =>

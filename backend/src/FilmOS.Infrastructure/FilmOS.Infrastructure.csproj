@@ -4,6 +4,7 @@
     <ProjectReference Include="..\FilmOS.Ontology\FilmOS.Ontology.csproj" />
     <ProjectReference Include="..\FilmOS.Narrative\FilmOS.Narrative.csproj" />
     <ProjectReference Include="..\FilmOS.Integrations\FilmOS.Integrations.csproj" />
+    <ProjectReference Include="..\FilmOS.Production\FilmOS.Production.csproj" />
   </ItemGroup>
 
   <ItemGroup>

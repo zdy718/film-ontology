@@ -23,6 +23,9 @@ public enum ObjectType
     Requirement,
     Shot,
     Clip,
+    Resource,
+    Take,
+    MediaAsset,
 }
 
 /// <summary>"Uncertainty is data" (spec §2): distinct states, never collapsed into null.</summary>

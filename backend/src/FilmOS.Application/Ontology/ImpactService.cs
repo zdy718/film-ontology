@@ -17,8 +17,10 @@ public sealed record SceneDiff(Guid SceneId, string Title, string Change, IReadO
 public sealed record ImpactItemDto(Guid ObjectId, string ObjectType, string Title, string Class, int Depth, double Confidence, string Reason,
     IReadOnlyList<ImpactStep> Path);
 
+public sealed record OperationalImpactDto(string Area, string Item, string Detail, Guid? SceneId);
+
 public sealed record ImpactPreviewDto(IReadOnlyList<SceneDiff> Diff, IReadOnlyList<ImpactItemDto> Impacted, bool Truncated, int MaxDepth,
-    IReadOnlyList<string> Unknowns);
+    IReadOnlyList<string> Unknowns, IReadOnlyList<OperationalImpactDto>? Operational = null);
 
 /// <summary>PreviewRevisionImpact (spec §18): read-only, never mutates source records.</summary>
 public sealed class ImpactService(FilmOsDbContext db, ProjectAccess access, ObjectDirectory directory)
@@ -104,7 +106,45 @@ public sealed class ImpactService(FilmOsDbContext db, ProjectAccess access, Obje
         if (!hasRequirements) unknowns.Add("No production requirements exist yet; the impact on schedule, budget and resources is unknown, not zero.");
         var hasShots = await db.OntologyObjects.AnyAsync(o => o.ProjectId == projectId && o.ObjectType == ObjectType.Shot, ct);
         if (!hasShots) unknowns.Add("No shot plans exist yet; the impact on coverage is unknown.");
-        return new ImpactPreviewDto(diffs, impacted, report.Truncated, maxDepth, unknowns);
+        return new ImpactPreviewDto(diffs, impacted, report.Truncated, maxDepth, unknowns, await OperationalAsync(projectId, diffs, ct));
+    }
+
+    /// <summary>Planned production work touching the changed scenes: schedule strips, issued call sheets, budget lines, takes, cuts.</summary>
+    private async Task<IReadOnlyList<OperationalImpactDto>> OperationalAsync(Guid projectId, List<SceneDiff> diffs, CancellationToken ct)
+    {
+        var ids = diffs.Select(d => d.SceneId).ToList();
+        if (ids.Count == 0) return [];
+        var title = diffs.ToDictionary(d => d.SceneId, d => d.Title);
+        var result = new List<OperationalImpactDto>();
+        var work = await (from x in db.ScheduledWorks.AsNoTracking()
+                          where x.ProjectId == projectId && ids.Contains(x.SceneId)
+                          join d in db.ShootingDays on x.ShootingDayId equals d.Id
+                          join v in db.ScheduleVersions on x.ScheduleVersionId equals v.Id
+                          select new { x.SceneId, d.Id, d.DayNumber, d.Date, v.Label, State = v.State, x.Status }).ToListAsync(ct);
+        var dayIds = work.Select(w => w.Id).ToList();
+        var issued = await db.CallSheets.AsNoTracking().Where(c => dayIds.Contains(c.ShootingDayId) && c.Status == FilmOS.Production.CallSheetStatus.Issued)
+            .Select(c => new { c.ShootingDayId, c.RevisionNumber }).ToListAsync(ct);
+        foreach (var w in work)
+        {
+            result.Add(new("schedule", $"{title[w.SceneId]}", $"Day {w.DayNumber} ({w.Date:MMM d}) in {w.Label} [{w.State}], strip {w.Status}", w.SceneId));
+            foreach (var c in issued.Where(c => c.ShootingDayId == w.Id))
+                result.Add(new("call_sheet", $"Day {w.DayNumber} call sheet rev {c.RevisionNumber}", "Issued call sheet includes this scene; reissue may be needed.", w.SceneId));
+        }
+        foreach (var b in await (from l in db.BudgetLines.AsNoTracking()
+                                 where l.ProjectId == projectId && l.SceneId != null && ids.Contains(l.SceneId!.Value)
+                                 join bu in db.Budgets on l.BudgetId equals bu.Id
+                                 select new { l.SceneId, l.AccountCode, l.Description, bu.Name }).ToListAsync(ct))
+            result.Add(new("budget", $"{b.AccountCode} {b.Description}", $"Scene-linked line in {b.Name}", b.SceneId));
+        foreach (var t in await db.Takes.AsNoTracking().Where(t => t.ProjectId == projectId && ids.Contains(t.SceneId)).GroupBy(t => t.SceneId)
+                     .Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct))
+            result.Add(new("takes", title[t.Key], $"{t.N} take(s) already recorded; a reshoot may be needed.", t.Key));
+        foreach (var c in await (from c in db.EditorialClips.AsNoTracking()
+                                 where c.ProjectId == projectId && c.SourceObjectId != null && ids.Contains(c.SourceObjectId!.Value)
+                                 join s in db.EditorialSequences on c.SequenceId equals s.Id
+                                 group c by new { c.SourceObjectId, s.Name } into g
+                                 select new { g.Key.SourceObjectId, g.Key.Name, N = g.Count() }).ToListAsync(ct))
+            result.Add(new("editorial", title[c.SourceObjectId!.Value], $"{c.N} clip(s) in PreCut sequence {c.Name}", c.SourceObjectId));
+        return result;
     }
 
     private async Task<IReadOnlyList<ImpactEdge>> LoadEdgesAsync(Guid projectId, IReadOnlyCollection<Guid> frontier, CancellationToken ct)

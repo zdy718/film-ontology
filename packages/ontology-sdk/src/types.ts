@@ -4,7 +4,7 @@
 export type Guid = string;
 export type ObjectType =
   | "Idea" | "StoryEvent" | "Scene" | "Character" | "Sequence" | "StoryLocation" | "NarrativeVersion"
-  | "NarrativeItem" | "Beat" | "KnowledgeFact" | "ScreenplayRevision" | "Requirement" | "Shot" | "Clip";
+  | "NarrativeItem" | "Beat" | "KnowledgeFact" | "ScreenplayRevision" | "Requirement" | "Shot" | "Clip" | "Resource" | "Take" | "MediaAsset";
 export type Certainty = "Known" | "Approximate" | "Unknown" | "Disputed" | "DeliberatelyAmbiguous";
 export type Visibility = "Private" | "Project";
 export type ProjectRole = "Viewer" | "Editor" | "Owner";
@@ -126,7 +126,8 @@ export interface Overview {
 export interface ImpactStep { fromId: Guid; toId: Guid; relationType: string; relationId: Guid; ruleId: string }
 export interface ImpactItem { objectId: Guid; objectType: string; title: string; class: "DefinitelyStale" | "PotentiallyAffected" | "Informational"; depth: number; confidence: number; reason: string; path: ImpactStep[] }
 export interface SceneDiff { sceneId: Guid; title: string; change: string; changedFields: string[]; oldHeading: string | null; newHeading: string | null; oldOrdinal: number | null; newOrdinal: number | null }
-export interface ImpactPreview { diff: SceneDiff[]; impacted: ImpactItem[]; truncated: boolean; maxDepth: number; unknowns: string[] }
+export interface OperationalImpact { area: "schedule" | "call_sheet" | "budget" | "takes" | "editorial"; item: string; detail: string; sceneId: Guid | null }
+export interface ImpactPreview { diff: SceneDiff[]; impacted: ImpactItem[]; truncated: boolean; maxDepth: number; unknowns: string[]; operational?: OperationalImpact[] | null }
 export interface ScreenplayRevision { id: Guid; label: string; origin: string; sceneCount: number; parentId: Guid | null; checksum: string; createdAt: string }
 
 export interface ProblemDetails { status: number; title: string; detail?: string; code?: string; correlationId?: string; [k: string]: unknown }

@@ -2,6 +2,7 @@ using FilmOS.Application.Common;
 using FilmOS.Application.Integrations;
 using FilmOS.Application.Narrative;
 using FilmOS.Application.Ontology;
+using FilmOS.Application.Production;
 using FilmOS.Application.Projects;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,6 +33,14 @@ public static class DependencyInjection
         s.AddScoped<ObjectDirectory>();
         s.AddScoped<ImpactService>();
         s.AddScoped<ExplorerService>();
+        s.AddScoped<ScriptService>();
+        s.AddScoped<ShotService>();
+        s.AddScoped<EditorialService>();
+        s.AddScoped<PlanningService>();
+        s.AddScoped<ScheduleService>();
+        s.AddScoped<BudgetService>();
+        s.AddScoped<SetService>();
+        s.AddScoped<PostService>();
         return s;
     }
 }

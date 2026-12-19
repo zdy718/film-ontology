@@ -2,7 +2,7 @@ import { client } from "@filmos/ontology-sdk";
 import { Badge, ErrorBanner, PageHeader, formatTime, useAsync } from "@filmos/design-system";
 import { useStudio } from "../context";
 
-const ORDER = ["Idea", "StoryEvent", "Scene", "Character", "Sequence", "NarrativeVersion", "NarrativeItem", "ScreenplayRevision", "Requirement", "Shot"];
+const ORDER = ["Idea", "StoryEvent", "Scene", "Character", "Sequence", "NarrativeVersion", "NarrativeItem", "ScreenplayRevision", "Requirement", "Shot", "Resource", "Take", "MediaAsset"];
 
 export function OverviewView() {
   const { pid, revision } = useStudio();

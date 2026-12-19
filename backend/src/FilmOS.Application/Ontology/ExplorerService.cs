@@ -55,6 +55,16 @@ public sealed class ObjectDirectory(FilmOsDbContext db, RequestContext ctx)
             result[x.Id] = new(x.Id, "NarrativeVersion", x.Label, x.Description, x.State.ToString(), Retired(x.Id), x.UpdatedAt);
         foreach (var x in await db.ScreenplayRevisions.AsNoTracking().Where(i => list.Contains(i.Id)).ToListAsync(ct))
             result[x.Id] = new(x.Id, "ScreenplayRevision", x.Label, $"{x.SceneCount} scenes · {x.Origin}", null, Retired(x.Id), x.UpdatedAt);
+        foreach (var x in await db.Shots.AsNoTracking().Where(i => list.Contains(i.Id)).ToListAsync(ct))
+            result[x.Id] = new(x.Id, "Shot", $"Shot {x.Number}", string.Join(" · ", new[] { x.Size, x.Movement, x.Description }.Where(v => !string.IsNullOrWhiteSpace(v))), x.Status.ToString(), Retired(x.Id), x.UpdatedAt);
+        foreach (var x in await db.Requirements.AsNoTracking().Where(i => list.Contains(i.Id)).ToListAsync(ct))
+            result[x.Id] = new(x.Id, "Requirement", x.Name, x.Quantity > 1 ? $"{x.Category} ×{x.Quantity}" : x.Category.ToString(), x.ReviewState.ToString(), Retired(x.Id), x.UpdatedAt);
+        foreach (var x in await db.Resources.AsNoTracking().Where(i => list.Contains(i.Id)).ToListAsync(ct))
+            result[x.Id] = new(x.Id, "Resource", x.Name, string.Join(" · ", new[] { x.Category.ToString(), x.Department, x.Role }.Where(v => !string.IsNullOrWhiteSpace(v))), x.Status.ToString(), Retired(x.Id), x.UpdatedAt);
+        foreach (var x in await db.Takes.AsNoTracking().Where(i => list.Contains(i.Id)).ToListAsync(ct))
+            result[x.Id] = new(x.Id, "Take", $"{x.Slate}-{x.TakeNumber}{x.Camera}", x.Notes, x.Status.ToString(), Retired(x.Id), x.UpdatedAt);
+        foreach (var x in await db.MediaAssets.AsNoTracking().Where(i => list.Contains(i.Id)).ToListAsync(ct))
+            result[x.Id] = new(x.Id, "MediaAsset", x.Name, $"{x.Kind} · v{x.AssetVersion}", x.Status.ToString(), Retired(x.Id), x.UpdatedAt);
         var items = await (from i in db.NarrativeItems.AsNoTracking()
                            where list.Contains(i.Id)
                            join v in db.NarrativeVersions on i.NarrativeVersionId equals v.Id
@@ -109,6 +119,14 @@ public sealed class ExplorerService(FilmOsDbContext db, ProjectAccess access, Ob
             "NarrativeVersion" => await db.NarrativeVersions.AsNoTracking().FirstAsync(x => x.Id == id, ct),
             "NarrativeItem" => await db.NarrativeItems.AsNoTracking().FirstAsync(x => x.Id == id, ct),
             "ScreenplayRevision" => await db.ScreenplayRevisions.AsNoTracking().FirstAsync(x => x.Id == id, ct),
+            "Shot" => await db.Shots.AsNoTracking().FirstAsync(x => x.Id == id, ct),
+            "Requirement" => await db.Requirements.AsNoTracking().FirstAsync(x => x.Id == id, ct),
+            "Take" => await db.Takes.AsNoTracking().FirstAsync(x => x.Id == id, ct),
+            "MediaAsset" => await db.MediaAssets.AsNoTracking().FirstAsync(x => x.Id == id, ct),
+            // Contact, address and rate are restricted to editors and above (spec §25 field-level access).
+            "Resource" => await db.Resources.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new { x.Id, Category = x.Category.ToString(), x.Name, x.Department, x.Role, x.CharacterId, x.Unit, Status = x.Status.ToString(), x.Notes, x.Version, x.CreatedAt, x.UpdatedAt })
+                .FirstAsync(ct),
             _ => null,
         };
         var fields = JsonSerializer.SerializeToElement(entity, entity?.GetType() ?? typeof(object), Json);

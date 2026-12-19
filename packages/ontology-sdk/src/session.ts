@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { FilmOsClient } from "./client";
+import { FilmOsClient } from "./production-client";
 
 // Development session (ADR-0005): the chosen dev user id is kept in localStorage and sent as X-FilmOS-User.
 const KEY = "filmos.devUserId";

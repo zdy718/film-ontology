@@ -73,10 +73,11 @@ public sealed class RelationService(OntologyWriter w, ProjectAccess access, Requ
 
     /// <summary>Adds a relation to the unit of work without saving. The caller has already validated the endpoints.</summary>
     public Relation Stage(Guid projectId, string type, Guid sourceId, ObjectType sourceType, Guid targetId, ObjectType targetType,
-        RelationStrength strength, Origin origin, string? note)
+        RelationStrength strength, Origin origin, string? note, RelationStatus status = RelationStatus.Asserted)
     {
         var rel = new Relation
         {
+            Status = status,
             ProjectId = projectId,
             Type = type,
             SourceId = sourceId,

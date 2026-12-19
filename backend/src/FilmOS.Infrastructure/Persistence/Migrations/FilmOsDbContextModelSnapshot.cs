@@ -1766,6 +1766,2041 @@ namespace FilmOS.Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("FilmOS.Production.Allocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RequirementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requirement_id");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_allocations");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_allocations_project_id");
+
+                    b.HasIndex("ProjectId", "RequirementId")
+                        .HasDatabaseName("ix_allocations_project_id_requirement_id");
+
+                    b.HasIndex("ProjectId", "ResourceId")
+                        .HasDatabaseName("ix_allocations_project_id_resource_id");
+
+                    b.HasIndex("RequirementId", "ResourceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_allocations_requirement_id_resource_id");
+
+                    b.ToTable("allocations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_allocations_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Availability", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_availabilities");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_availabilities_project_id");
+
+                    b.HasIndex("ProjectId", "ResourceId")
+                        .HasDatabaseName("ix_availabilities_project_id_resource_id");
+
+                    b.HasIndex("ResourceId", "StartDate")
+                        .HasDatabaseName("ix_availabilities_resource_id_start_date");
+
+                    b.ToTable("availabilities", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_availability_interval", "start_date <= end_date");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Budget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<string>("Assumptions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("assumptions");
+
+                    b.Property<decimal>("ContingencyPercent")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("contingency_percent");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("ParentBudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_budget_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("ScheduleVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schedule_version_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budgets");
+
+                    b.HasIndex("ParentBudgetId")
+                        .HasDatabaseName("ix_budgets_parent_budget_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_budgets_project_id");
+
+                    b.HasIndex("ScheduleVersionId")
+                        .HasDatabaseName("ix_budgets_schedule_version_id");
+
+                    b.ToTable("budgets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_budgets_contingency", "contingency_percent >= 0 AND contingency_percent <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.BudgetLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AboveTheLine")
+                        .HasColumnType("boolean")
+                        .HasColumnName("above_the_line");
+
+                    b.Property<string>("AccountCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("account_code");
+
+                    b.Property<decimal>("Adjustments")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("adjustments");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("department");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("FringePercent")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("fringe_percent");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordinal");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<Guid?>("SceneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scene_id");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("unit");
+
+                    b.Property<decimal?>("UnitRate")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("unit_rate");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budget_lines");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_budget_lines_project_id");
+
+                    b.HasIndex("BudgetId", "AccountCode")
+                        .HasDatabaseName("ix_budget_lines_budget_id_account_code");
+
+                    b.HasIndex("ProjectId", "ResourceId")
+                        .HasDatabaseName("ix_budget_lines_project_id_resource_id");
+
+                    b.HasIndex("ProjectId", "SceneId")
+                        .HasDatabaseName("ix_budget_lines_project_id_scene_id");
+
+                    b.ToTable("budget_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_budget_lines_fringe", "fringe_percent >= 0 AND fringe_percent <= 100");
+
+                            t.HasCheckConstraint("ck_budget_lines_quantity", "quantity >= 0");
+
+                            t.HasCheckConstraint("ck_budget_lines_rate", "unit_rate IS NULL OR unit_rate >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.CallSheetRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<Guid?>("IssuedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issued_by");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision_number");
+
+                    b.Property<Guid>("ShootingDayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shooting_day_id");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_call_sheet_revisions");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_call_sheet_revisions_project_id");
+
+                    b.HasIndex("ShootingDayId", "RevisionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_call_sheet_revisions_shooting_day_id_revision_number");
+
+                    b.ToTable("call_sheet_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ContinuityNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("image_url");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("SceneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scene_id");
+
+                    b.Property<Guid?>("ShotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shot_id");
+
+                    b.Property<Guid?>("TakeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("take_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_continuity_notes");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_continuity_notes_project_id");
+
+                    b.HasIndex("ProjectId", "SceneId")
+                        .HasDatabaseName("ix_continuity_notes_project_id_scene_id");
+
+                    b.HasIndex("ProjectId", "ShotId")
+                        .HasDatabaseName("ix_continuity_notes_project_id_shot_id");
+
+                    b.HasIndex("ProjectId", "TakeId")
+                        .HasDatabaseName("ix_continuity_notes_project_id_take_id");
+
+                    b.ToTable("continuity_notes", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.CostEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BudgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_id");
+
+                    b.Property<Guid>("BudgetLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("budget_line_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Vendor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("vendor");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cost_entries");
+
+                    b.HasIndex("BudgetLineId")
+                        .HasDatabaseName("ix_cost_entries_budget_line_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_cost_entries_project_id");
+
+                    b.HasIndex("BudgetId", "BudgetLineId")
+                        .HasDatabaseName("ix_cost_entries_budget_id_budget_line_id");
+
+                    b.ToTable("cost_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cost_amount", "amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.DailyReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<TimeOnly?>("ActualCall")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("actual_call");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<TimeOnly?>("FirstShot")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("first_shot");
+
+                    b.Property<string>("Incidents")
+                        .HasColumnType("text")
+                        .HasColumnName("incidents");
+
+                    b.Property<TimeOnly?>("LunchStart")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("lunch_start");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("ShootingDayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shooting_day_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<string>("Weather")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("weather");
+
+                    b.Property<TimeOnly?>("Wrap")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("wrap");
+
+                    b.HasKey("Id")
+                        .HasName("pk_daily_reports");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_daily_reports_project_id");
+
+                    b.HasIndex("ShootingDayId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_reports_shooting_day_id");
+
+                    b.ToTable("daily_reports", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Deliverable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("approved_by");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<string>("AudioConfig")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("audio_config");
+
+                    b.Property<string>("Checksum")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Destination")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("destination");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("format");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("resolution");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<string>("VersionLabel")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("version_label");
+
+                    b.HasKey("Id")
+                        .HasName("pk_deliverables");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_deliverables_project_id");
+
+                    b.HasIndex("ProjectId", "AssetId")
+                        .HasDatabaseName("ix_deliverables_project_id_asset_id");
+
+                    b.ToTable("deliverables", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.EditorialClip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("DurationFrames")
+                        .HasColumnType("bigint")
+                        .HasColumnName("duration_frames");
+
+                    b.Property<int?>("IntendedOffsetFrames")
+                        .HasColumnType("integer")
+                        .HasColumnName("intended_offset_frames");
+
+                    b.Property<int?>("Intensity")
+                        .HasColumnType("integer")
+                        .HasColumnName("intensity");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("label");
+
+                    b.Property<bool>("Muted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("muted");
+
+                    b.Property<bool>("Placeholder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("placeholder");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("SequenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sequence_id");
+
+                    b.Property<long>("SourceInFrame")
+                        .HasColumnType("bigint")
+                        .HasColumnName("source_in_frame");
+
+                    b.Property<Guid?>("SourceObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_object_id");
+
+                    b.Property<string>("SourceType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source_type");
+
+                    b.Property<long>("StartFrame")
+                        .HasColumnType("bigint")
+                        .HasColumnName("start_frame");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<string>("TrackId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("track_id");
+
+                    b.Property<string>("TransitionIn")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("transition_in");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_editorial_clips");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_editorial_clips_project_id");
+
+                    b.HasIndex("ProjectId", "SourceObjectId")
+                        .HasDatabaseName("ix_editorial_clips_project_id_source_object_id");
+
+                    b.HasIndex("SequenceId", "TrackId", "StartFrame")
+                        .HasDatabaseName("ix_editorial_clips_sequence_id_track_id_start_frame");
+
+                    b.ToTable("editorial_clips", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_clips_duration", "duration_frames >= 0");
+
+                            t.HasCheckConstraint("ck_clips_source_in", "source_in_frame >= 0");
+
+                            t.HasCheckConstraint("ck_clips_start", "start_frame >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.EditorialSequence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<int>("FrameRateDenominator")
+                        .HasColumnType("integer")
+                        .HasColumnName("frame_rate_denominator");
+
+                    b.Property<int>("FrameRateNumerator")
+                        .HasColumnType("integer")
+                        .HasColumnName("frame_rate_numerator");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("NarrativeVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("narrative_version_id");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Tracks")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("tracks");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_editorial_sequences");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_editorial_sequences_parent_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_editorial_sequences_project_id");
+
+                    b.HasIndex("ProjectId", "NarrativeVersionId")
+                        .HasDatabaseName("ix_editorial_sequences_project_id_narrative_version_id");
+
+                    b.ToTable("editorial_sequences", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sequences_rate", "frame_rate_numerator > 0 AND frame_rate_denominator > 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.MediaAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AssetVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("asset_version");
+
+                    b.Property<string>("Checksum")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("checksum");
+
+                    b.Property<string>("Codec")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("codec");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("DurationFrames")
+                        .HasColumnType("bigint")
+                        .HasColumnName("duration_frames");
+
+                    b.Property<string>("FrameRate")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("frame_rate");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("ProxyOfId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proxy_of_id");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("resolution");
+
+                    b.Property<Guid?>("ShotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shot_id");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TakeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("take_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Uri")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("uri");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_media_assets");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_media_assets_project_id");
+
+                    b.HasIndex("ProjectId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_media_assets_project_id_id");
+
+                    b.HasIndex("ProjectId", "Kind")
+                        .HasDatabaseName("ix_media_assets_project_id_kind");
+
+                    b.HasIndex("ProjectId", "ProxyOfId")
+                        .HasDatabaseName("ix_media_assets_project_id_proxy_of_id");
+
+                    b.HasIndex("ProjectId", "ShotId")
+                        .HasDatabaseName("ix_media_assets_project_id_shot_id");
+
+                    b.HasIndex("ProjectId", "TakeId")
+                        .HasDatabaseName("ix_media_assets_project_id_take_id");
+
+                    b.ToTable("media_assets", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.PostTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<string>("Assignee")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("assignee");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("SceneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scene_id");
+
+                    b.Property<Guid?>("ShotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shot_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_post_tasks");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_post_tasks_project_id");
+
+                    b.HasIndex("ProjectId", "AssetId")
+                        .HasDatabaseName("ix_post_tasks_project_id_asset_id");
+
+                    b.HasIndex("ProjectId", "SceneId")
+                        .HasDatabaseName("ix_post_tasks_project_id_scene_id");
+
+                    b.HasIndex("ProjectId", "ShotId")
+                        .HasDatabaseName("ix_post_tasks_project_id_shot_id");
+
+                    b.HasIndex("ProjectId", "Status")
+                        .HasDatabaseName("ix_post_tasks_project_id_status");
+
+                    b.ToTable("post_tasks", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Requirement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("origin");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("ReviewState")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("review_state");
+
+                    b.Property<Guid?>("SceneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scene_id");
+
+                    b.Property<Guid?>("ShotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shot_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_requirements");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_requirements_project_id");
+
+                    b.HasIndex("ProjectId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_requirements_project_id_id");
+
+                    b.HasIndex("ProjectId", "SceneId")
+                        .HasDatabaseName("ix_requirements_project_id_scene_id");
+
+                    b.HasIndex("ProjectId", "ShotId")
+                        .HasDatabaseName("ix_requirements_project_id_shot_id");
+
+                    b.ToTable("requirements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_requirements_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_requirements_subject", "scene_id IS NOT NULL OR shot_id IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Resource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid?>("CharacterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("character_id");
+
+                    b.Property<string>("Contact")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("contact");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("department");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal?>("Rate")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_resources");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_resources_project_id");
+
+                    b.HasIndex("ProjectId", "Category")
+                        .HasDatabaseName("ix_resources_project_id_category");
+
+                    b.HasIndex("ProjectId", "CharacterId")
+                        .HasDatabaseName("ix_resources_project_id_character_id");
+
+                    b.HasIndex("ProjectId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resources_project_id_id");
+
+                    b.ToTable("resources", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_resources_rate", "rate IS NULL OR rate >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ReviewNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("InFrame")
+                        .HasColumnType("bigint")
+                        .HasColumnName("in_frame");
+
+                    b.Property<long?>("OutFrame")
+                        .HasColumnType("bigint")
+                        .HasColumnName("out_frame");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("SequenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sequence_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_review_notes");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_review_notes_project_id");
+
+                    b.HasIndex("SequenceId")
+                        .HasDatabaseName("ix_review_notes_sequence_id");
+
+                    b.HasIndex("ProjectId", "AssetId")
+                        .HasDatabaseName("ix_review_notes_project_id_asset_id");
+
+                    b.ToTable("review_notes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_range", "in_frame IS NULL OR out_frame IS NULL OR in_frame <= out_frame");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.RightsRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EvidenceUri")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("evidence_uri");
+
+                    b.Property<decimal?>("Fee")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("fee");
+
+                    b.Property<string>("Item")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("item");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Licensor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("licensor");
+
+                    b.Property<string>("Media")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("media");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<DateOnly?>("TermEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("term_end");
+
+                    b.Property<DateOnly?>("TermStart")
+                        .HasColumnType("date")
+                        .HasColumnName("term_start");
+
+                    b.Property<string>("Territory")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("territory");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rights_records");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_rights_records_project_id");
+
+                    b.ToTable("rights_records", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rights_term", "term_start IS NULL OR term_end IS NULL OR term_start <= term_end");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ScheduleVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<int>("WorkdayMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("workday_minutes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schedule_versions");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_schedule_versions_parent_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_schedule_versions_project_id");
+
+                    b.ToTable("schedule_versions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_workday", "workday_minutes > 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ScheduledWork", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("EstimatedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("estimated_minutes");
+
+                    b.Property<Guid?>("LocationResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_resource_id");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<string>("OrderKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("order_key")
+                        .UseCollation("C");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("SceneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scene_id");
+
+                    b.Property<Guid>("ScheduleVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schedule_version_id");
+
+                    b.Property<Guid>("ShootingDayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shooting_day_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scheduled_work");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_scheduled_work_project_id");
+
+                    b.HasIndex("ScheduleVersionId")
+                        .HasDatabaseName("ix_scheduled_work_schedule_version_id");
+
+                    b.HasIndex("ProjectId", "LocationResourceId")
+                        .HasDatabaseName("ix_scheduled_work_project_id_location_resource_id");
+
+                    b.HasIndex("ProjectId", "SceneId")
+                        .HasDatabaseName("ix_scheduled_work_project_id_scene_id");
+
+                    b.HasIndex("ShootingDayId", "OrderKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_scheduled_work_shooting_day_id_order_key");
+
+                    b.ToTable("scheduled_work", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ScriptDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<Guid?>("BaseRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("base_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Scenes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scenes");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("TitlePage")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("title_page");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("visibility");
+
+                    b.HasKey("Id")
+                        .HasName("pk_script_drafts");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_script_drafts_author_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_script_drafts_project_id");
+
+                    b.HasIndex("ProjectId", "AuthorId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_script_drafts_project_id_author_id");
+
+                    b.ToTable("script_drafts", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ShootingDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<TimeOnly?>("CallTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("call_time");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<int>("DayNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_number");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("ScheduleVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schedule_version_id");
+
+                    b.Property<string>("Sunrise")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sunrise");
+
+                    b.Property<string>("Sunset")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sunset");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<string>("WeatherForecast")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("weather_forecast");
+
+                    b.Property<TimeOnly?>("WrapTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("wrap_time");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shooting_days");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_shooting_days_project_id");
+
+                    b.HasIndex("ScheduleVersionId", "DayNumber")
+                        .HasDatabaseName("ix_shooting_days_schedule_version_id_day_number");
+
+                    b.ToTable("shooting_days", (string)null);
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Shot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Angle")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("angle");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<int?>("EstimatedDurationSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("estimated_duration_seconds");
+
+                    b.Property<int?>("EstimatedSetupMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("estimated_setup_minutes");
+
+                    b.Property<string>("Frames")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("frames");
+
+                    b.Property<string>("Lens")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("lens");
+
+                    b.Property<string>("Movement")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("movement");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("number");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordinal");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("purpose");
+
+                    b.Property<Guid>("SceneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scene_id");
+
+                    b.Property<string>("Size")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subjects")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("subjects");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shots");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_shots_project_id");
+
+                    b.HasIndex("ProjectId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shots_project_id_id");
+
+                    b.HasIndex("ProjectId", "SceneId")
+                        .HasDatabaseName("ix_shots_project_id_scene_id");
+
+                    b.HasIndex("SceneId", "Ordinal")
+                        .HasDatabaseName("ix_shots_scene_id_ordinal");
+
+                    b.ToTable("shots", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_shots_duration", "estimated_duration_seconds IS NULL OR estimated_duration_seconds >= 0");
+
+                            t.HasCheckConstraint("ck_shots_setup", "estimated_setup_minutes IS NULL OR estimated_setup_minutes >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Take", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Camera")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("camera");
+
+                    b.Property<string>("CameraRoll")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("camera_roll");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DurationSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_seconds");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<TimeOnly?>("RecordedAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("SceneId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scene_id");
+
+                    b.Property<Guid?>("ShootingDayId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shooting_day_id");
+
+                    b.Property<Guid>("ShotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shot_id");
+
+                    b.Property<string>("Slate")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("slate");
+
+                    b.Property<string>("SoundRoll")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sound_roll");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TakeNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("take_number");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_takes");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_takes_project_id");
+
+                    b.HasIndex("ShootingDayId")
+                        .HasDatabaseName("ix_takes_shooting_day_id");
+
+                    b.HasIndex("ProjectId", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_takes_project_id_id");
+
+                    b.HasIndex("ProjectId", "SceneId")
+                        .HasDatabaseName("ix_takes_project_id_scene_id");
+
+                    b.HasIndex("ProjectId", "ShotId")
+                        .HasDatabaseName("ix_takes_project_id_shot_id");
+
+                    b.HasIndex("ShotId", "Camera", "TakeNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_takes_shot_id_camera_take_number");
+
+                    b.ToTable("takes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_takes_number", "take_number > 0");
+                        });
+                });
+
             modelBuilder.Entity("FilmOS.Integrations.Model.Connection", b =>
                 {
                     b.HasOne("FilmOS.Ontology.Model.Project", null)
@@ -2054,6 +4089,506 @@ namespace FilmOS.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_relations_ontology_objects_project_id_target_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Allocation", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocations_projects_project_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "RequirementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocation_requirementid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocation_resourceid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Availability", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_availabilities_projects_project_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_availability_resourceid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Budget", b =>
+                {
+                    b.HasOne("FilmOS.Production.Budget", null)
+                        .WithMany()
+                        .HasForeignKey("ParentBudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_budgets_budgets_parent_budget_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_budgets_projects_project_id");
+
+                    b.HasOne("FilmOS.Production.ScheduleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleVersionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_budgets_schedule_versions_schedule_version_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.BudgetLine", b =>
+                {
+                    b.HasOne("FilmOS.Production.Budget", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_budget_lines_budgets_budget_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_budget_lines_projects_project_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_budgetline_resourceid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SceneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_budgetline_sceneid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.CallSheetRevision", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_call_sheet_revisions_projects_project_id");
+
+                    b.HasOne("FilmOS.Production.ShootingDay", null)
+                        .WithMany()
+                        .HasForeignKey("ShootingDayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_call_sheet_revisions_shooting_days_shooting_day_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ContinuityNote", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_continuity_notes_projects_project_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SceneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_continuitynote_sceneid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ShotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_continuitynote_shotid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "TakeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_continuitynote_takeid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.CostEntry", b =>
+                {
+                    b.HasOne("FilmOS.Production.Budget", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cost_entries_budgets_budget_id");
+
+                    b.HasOne("FilmOS.Production.BudgetLine", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cost_entries_budget_lines_budget_line_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cost_entries_projects_project_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.DailyReport", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_reports_projects_project_id");
+
+                    b.HasOne("FilmOS.Production.ShootingDay", null)
+                        .WithMany()
+                        .HasForeignKey("ShootingDayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_reports_shooting_days_shooting_day_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Deliverable", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deliverables_projects_project_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_deliverable_assetid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.EditorialClip", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_editorial_clips_projects_project_id");
+
+                    b.HasOne("FilmOS.Production.EditorialSequence", null)
+                        .WithMany()
+                        .HasForeignKey("SequenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_editorial_clips_editorial_sequences_sequence_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SourceObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_editorialclip_sourceobjectid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.EditorialSequence", b =>
+                {
+                    b.HasOne("FilmOS.Production.EditorialSequence", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_editorial_sequences_editorial_sequences_parent_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_editorial_sequences_projects_project_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "NarrativeVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_editorialsequence_narrativeversionid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.MediaAsset", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithOne()
+                        .HasForeignKey("FilmOS.Production.MediaAsset", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_media_assets_ontology_objects_project_id_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ProxyOfId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mediaasset_proxyofid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ShotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mediaasset_shotid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "TakeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mediaasset_takeid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.PostTask", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_post_tasks_projects_project_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_posttask_assetid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SceneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_posttask_sceneid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ShotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_posttask_shotid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Requirement", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithOne()
+                        .HasForeignKey("FilmOS.Production.Requirement", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_requirements_ontology_objects_project_id_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SceneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_requirement_sceneid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ShotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_requirement_shotid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Resource", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "CharacterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_resource_characterid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithOne()
+                        .HasForeignKey("FilmOS.Production.Resource", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resources_ontology_objects_project_id_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ReviewNote", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_notes_projects_project_id");
+
+                    b.HasOne("FilmOS.Production.EditorialSequence", null)
+                        .WithMany()
+                        .HasForeignKey("SequenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_review_notes_editorial_sequences_sequence_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reviewnote_assetid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.RightsRecord", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rights_records_projects_project_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ScheduleVersion", b =>
+                {
+                    b.HasOne("FilmOS.Production.ScheduleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_schedule_versions_schedule_versions_parent_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_versions_projects_project_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ScheduledWork", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_scheduled_work_projects_project_id");
+
+                    b.HasOne("FilmOS.Production.ScheduleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_scheduled_work_schedule_versions_schedule_version_id");
+
+                    b.HasOne("FilmOS.Production.ShootingDay", null)
+                        .WithMany()
+                        .HasForeignKey("ShootingDayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_scheduled_work_shooting_days_shooting_day_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "LocationResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_scheduledwork_locationresourceid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SceneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_scheduledwork_sceneid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ScriptDraft", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_script_drafts_users_author_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_script_drafts_projects_project_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.ShootingDay", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shooting_days_projects_project_id");
+
+                    b.HasOne("FilmOS.Production.ScheduleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shooting_days_schedule_versions_schedule_version_id");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Shot", b =>
+                {
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithOne()
+                        .HasForeignKey("FilmOS.Production.Shot", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shots_ontology_objects_project_id_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SceneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shot_sceneid_scoped");
+                });
+
+            modelBuilder.Entity("FilmOS.Production.Take", b =>
+                {
+                    b.HasOne("FilmOS.Production.ShootingDay", null)
+                        .WithMany()
+                        .HasForeignKey("ShootingDayId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_takes_shooting_days_shooting_day_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithOne()
+                        .HasForeignKey("FilmOS.Production.Take", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_takes_ontology_objects_project_id_id");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "SceneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_take_sceneid_scoped");
+
+                    b.HasOne("FilmOS.Ontology.Model.OntologyObject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId", "ShotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_take_shotid_scoped");
                 });
 #pragma warning restore 612, 618
         }

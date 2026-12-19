@@ -56,6 +56,10 @@ public static class RelationTypes
     public const string Supersedes = "SUPERSEDES";
     public const string SplitFrom = "SPLIT_FROM";
     public const string MergedInto = "MERGED_INTO";
+    public const string FulfilledBy = "FULFILLED_BY";
+    public const string Plays = "PLAYS";
+    public const string Captures = "CAPTURES";
+    public const string Records = "RECORDS";
 
     private static HashSet<ObjectType> S(params ObjectType[] t) => [.. t];
 
@@ -104,6 +108,14 @@ public static class RelationTypes
                 S(ObjectType.Scene), S(ObjectType.Scene), RequiresAcyclicStrictEdges: true, InverseLabel: "split into"),
             new RelationTypeDefinition(MergedInto, "Scene merge lineage (spec §36).",
                 S(ObjectType.Scene), S(ObjectType.Scene), RequiresAcyclicStrictEdges: true, InverseLabel: "merged from"),
+            new RelationTypeDefinition(FulfilledBy, "A requirement is met by an allocated resource.",
+                S(ObjectType.Requirement), S(ObjectType.Resource), InverseLabel: "fulfils"),
+            new RelationTypeDefinition(Plays, "A cast resource (performer) plays a character.",
+                S(ObjectType.Resource), S(ObjectType.Character), InverseLabel: "played by"),
+            new RelationTypeDefinition(Captures, "A recorded take captures a planned shot.",
+                S(ObjectType.Take), S(ObjectType.Shot), InverseLabel: "captured by"),
+            new RelationTypeDefinition(Records, "A media asset records a take (or derives from another asset).",
+                S(ObjectType.MediaAsset), S(ObjectType.Take, ObjectType.MediaAsset), InverseLabel: "recorded in"),
         }.ToDictionary(d => d.Name, StringComparer.Ordinal);
 
     public static RelationTypeDefinition Get(string name) =>

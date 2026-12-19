@@ -55,6 +55,22 @@ export function ImpactView() {
           {!result ? <EmptyState title="No preview yet">Choose a proposed change on the left.</EmptyState> : (
             <>
               {result.unknowns.length > 0 && <ul className="space-y-1 rounded-md bg-warn-soft p-3 text-sm text-warn">{result.unknowns.map((u) => <li key={u}>ⓘ {u}</li>)}</ul>}
+              {result.operational && result.operational.length > 0 && (
+                <section>
+                  <h2 className="section-label mb-2">Production impact</h2>
+                  <table className="w-full border border-line text-[13px]">
+                    <tbody>
+                      {result.operational.map((o, i) => (
+                        <tr key={i} className="border-t border-line first:border-0">
+                          <td className="w-28 px-3 py-1.5 text-[11px] uppercase tracking-[0.06em] text-ink-faint">{o.area.replace("_", " ")}</td>
+                          <td className="px-3 py-1.5">{o.item}</td>
+                          <td className="px-3 py-1.5 text-ink-muted">{o.detail}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              )}
               <section>
                 <h3 className="section-label mb-3">Semantic diff</h3>
                 <table className="w-full overflow-hidden rounded-lg border border-line bg-surface text-sm">
