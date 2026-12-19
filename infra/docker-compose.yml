@@ -1,0 +1,52 @@
+# Local development stack (spec §22 deployment baseline).
+# Usage: docker compose -f infra/docker-compose.yml up -d
+name: filmos
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: filmos
+      POSTGRES_USER: filmos
+      POSTGRES_PASSWORD: filmos
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U filmos -d filmos"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Private object storage emulator, reserved for large artifacts and media (ADR-0006). Not yet used by the API.
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: filmos
+      MINIO_ROOT_PASSWORD: filmos-dev-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    profiles: ["storage"]
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    environment:
+      ConnectionStrings__FilmOS: "Host=postgres;Port=5432;Database=filmos;Username=filmos;Password=filmos"
+      Database__AutoMigrate: "true"
+      ASPNETCORE_URLS: "http://+:8080"
+    ports:
+      - "5080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["full"]
+
+volumes:
+  pgdata:
+  miniodata:

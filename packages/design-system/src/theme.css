@@ -1,0 +1,127 @@
+/*
+ * Film OS design tokens: dark only.
+ * Visual language: near-black canvas, one monospace face, 1px hairline rules, square corners, lowercase indexes,
+ * small uppercase section labels, and colour reserved for meaning (status and object kind). Status is never colour-only
+ * (spec §9, §26): every badge carries text.
+ */
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/500.css";
+@import "@fontsource/geist-mono/600.css";
+
+@theme static {
+  --font-sans: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-script: "Courier Prime", "Courier New", Courier, monospace;
+
+  /* Surfaces: flat layers separated by rules rather than shadows. */
+  --color-canvas: #0a0a0a;
+  --color-surface: #0d0d0d;
+  --color-sunken: #161616;
+  --color-line: #262626;
+  --color-line-strong: #3a3a3a;
+
+  /* Ink: white at 93 / 68 / 50 % (all ≥ 4.5:1 on canvas). */
+  --color-ink: #ededed;
+  --color-ink-muted: #adadad;
+  --color-ink-faint: #858585;
+
+  /* Accent is ink itself: selection and primary actions are inverted, not tinted. */
+  --color-accent: #ededed;
+  --color-accent-strong: #ffffff;
+  --color-accent-soft: rgb(255 255 255 / 0.07);
+  --color-on-accent: #0a0a0a;
+
+  --color-ok: #7cc595;
+  --color-ok-soft: rgb(124 197 149 / 0.1);
+  --color-warn: #e0b25c;
+  --color-warn-soft: rgb(224 178 92 / 0.1);
+  --color-danger: #ef8277;
+  --color-danger-soft: rgb(239 130 119 / 0.1);
+
+  --color-kind-idea: #d4bf72;
+  --color-kind-event: #b0a2e6;
+  --color-kind-scene: #8db6de;
+  --color-kind-character: #79c8b6;
+  --color-kind-provisional: #8a8a8a;
+
+  /* Square corners everywhere. */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+
+  --tracking-label: 0.12em;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    color: var(--color-ink);
+    background: var(--color-canvas);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01";
+  }
+  body { background: var(--color-canvas); }
+  ::selection { background: var(--color-ink); color: var(--color-canvas); }
+  :focus-visible { outline: 1px solid var(--color-ink); outline-offset: 2px; }
+  input[type="file"] { color: var(--color-ink-muted); font-size: 12px; }
+  input[type="file"]::file-selector-button {
+    font: inherit; color: var(--color-ink); background: transparent;
+    border: 1px solid var(--color-line-strong); padding: 4px 10px; margin-right: 10px; cursor: pointer;
+  }
+  input[type="file"]::file-selector-button:hover { border-color: var(--color-ink); }
+  input[type="checkbox"] { accent-color: var(--color-ink); }
+  table { font-variant-numeric: tabular-nums; }
+  td { overflow-wrap: anywhere; }
+  thead th { font-weight: 400; text-transform: uppercase; letter-spacing: var(--tracking-label); font-size: 11px; }
+  details > summary { list-style: none; }
+  details > summary::before { content: "+ "; color: var(--color-ink-faint); }
+  details[open] > summary::before { content: "− "; }
+  * { scrollbar-color: var(--color-line-strong) transparent; scrollbar-width: thin; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+  html[data-motion="reduced"] *, html[data-motion="reduced"] *::before { transition: none !important; animation: none !important; }
+  html[data-density="compact"] { font-size: 13px; }
+  html[data-density="comfortable"] { font-size: 14px; }
+}
+
+/* React Flow, dark (paired with colorMode="dark"). */
+.react-flow {
+  --xy-background-color: var(--color-canvas);
+  --xy-background-pattern-color: #222;
+  --xy-edge-stroke: var(--color-line-strong);
+  --xy-edge-stroke-selected: var(--color-ink);
+  --xy-edge-label-background-color: var(--color-canvas);
+  --xy-edge-label-color: var(--color-ink-faint);
+  --xy-connectionline-stroke: var(--color-ink);
+  --xy-handle-background-color: var(--color-canvas);
+  --xy-handle-border-color: var(--color-ink-muted);
+  --xy-minimap-background-color: var(--color-surface);
+  --xy-minimap-mask-background-color: rgb(0 0 0 / 0.6);
+  --xy-minimap-node-background-color: var(--color-line-strong);
+  --xy-controls-button-background-color: var(--color-surface);
+  --xy-controls-button-background-color-hover: var(--color-sunken);
+  --xy-controls-button-color: var(--color-ink-muted);
+  --xy-controls-button-border-color: var(--color-line);
+  --xy-attribution-background-color: transparent;
+  font-family: var(--font-mono);
+}
+.react-flow__edge-text { font-size: 10px; }
+.react-flow__controls, .react-flow__minimap { border: 1px solid var(--color-line); box-shadow: none; }
+
+/* Section label: small, uppercase, tracked, faint ("PROJECTS", "EXPERIENCE"). */
+@utility section-label {
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--color-ink-faint);
+}
+
+.react-flow { --xy-node-border-radius-default: 0; }

@@ -1,0 +1,15 @@
+{
+  "name": "film-os",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:composer": "npm run dev -w @filmos/narrative-composer",
+    "dev:studio": "npm run dev -w @filmos/ontology-studio",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:up": "docker compose -f infra/docker-compose.yml up -d postgres",
+    "api": "dotnet run --project backend/src/FilmOS.Api --launch-profile http",
+    "test:backend": "dotnet test backend/FilmOS.sln",
+    "seed:demo": "node scripts/seed-demo.mjs"
+  }
+}
