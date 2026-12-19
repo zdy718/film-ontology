@@ -137,8 +137,21 @@ export interface ConnectionInfo {
   runCount: number; lastRunAt: string | null; lastRunStatus: string | null; boundObjects: number; createdAt: string;
 }
 
+export interface ConnectorCapabilities {
+  importFile: boolean;
+  exportFile: boolean;
+  incrementalRead: boolean;
+  write: boolean;
+  webhook: boolean;
+}
+
 export interface ConnectorManifest {
-  type: string; name: string; version: string; capabilities: string[];
+  id: string;
+  version: string;
+  contractVersion: string;
+  supportedTypes: string[];
+  capabilities: ConnectorCapabilities;
+  supportedSourceVersions: string[];
   fieldMappings: FidelityItem[];
 }
 

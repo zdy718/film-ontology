@@ -1,7 +1,19 @@
 import { useState } from "react";
-import { client, downloadJson, type ReconciliationCase } from "@filmos/ontology-sdk";
+import { client, downloadJson, type ConnectorCapabilities, type ReconciliationCase } from "@filmos/ontology-sdk";
 import { Badge, Button, EmptyState, ErrorBanner, PageHeader, formatTime, useAsync } from "@filmos/design-system";
 import { useStudio } from "../context";
+
+function formatCapabilities(caps: ConnectorCapabilities | string[] | null | undefined): string {
+  if (!caps) return "—";
+  if (Array.isArray(caps)) return caps.join(" · ") || "—";
+  const labels: string[] = [];
+  if (caps.importFile) labels.push("import file");
+  if (caps.exportFile) labels.push("export file");
+  if (caps.incrementalRead) labels.push("incremental read");
+  if (caps.write) labels.push("write");
+  if (caps.webhook) labels.push("webhook");
+  return labels.join(" · ") || "—";
+}
 
 /** Integration center plus reconciliation inbox (spec §38). An external-only production can import here without any authoring app. */
 export function IntegrationView() {
@@ -77,18 +89,24 @@ export function IntegrationView() {
             <thead className="bg-sunken text-left text-xs text-ink-muted">
               <tr>
                 <th className="px-3 py-2">Connector</th>
-                <th className="px-3 py-2">Type / version</th>
+                <th className="px-3 py-2">Supported types</th>
                 <th className="px-3 py-2">Capabilities</th>
                 <th className="px-3 py-2 text-right">Field mappings</th>
               </tr>
             </thead>
             <tbody>
               {(connectorTypes.data ?? []).map((ct) => (
-                <tr key={ct.type} className="border-t border-line">
-                  <td className="px-3 py-2 font-medium">{ct.name}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{ct.type} <span className="text-ink-muted">v{ct.version}</span></td>
-                  <td className="px-3 py-2 text-xs">{ct.capabilities.join(" · ") || "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{ct.fieldMappings.length}</td>
+                <tr key={ct.id} className="border-t border-line">
+                  <td className="px-3 py-2 font-mono text-xs">
+                    <span className="font-medium text-ink">{ct.id}</span>{" "}
+                    <span className="text-ink-muted">v{ct.version}</span>
+                    {ct.supportedSourceVersions?.length > 0 && (
+                      <span className="block text-[11px] text-ink-faint">{ct.supportedSourceVersions.join(", ")}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-xs">{ct.supportedTypes?.join(" · ") || "—"}</td>
+                  <td className="px-3 py-2 text-xs">{formatCapabilities(ct.capabilities)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{ct.fieldMappings?.length ?? 0}</td>
                 </tr>
               ))}
               {(connectorTypes.data ?? []).length === 0 && (

@@ -46,8 +46,13 @@ function CanvasInner() {
   const saveTimer = useRef<number | undefined>(undefined);
   const framesRef = useRef<CanvasFrame[]>([]);
   const viewportRef = useRef<Viewport>({ x: 0, y: 0, zoom: 1 });
+  const rfRef = useRef(rf);
   framesRef.current = frames;
   viewportRef.current = viewport;
+  rfRef.current = rf;
+  const reload = data.reload;
+
+  useEffect(() => () => window.clearTimeout(saveTimer.current), []);
 
   const persist = useCallback((nextNodes: FlowNode[], nextFrames = framesRef.current, nextViewport = viewportRef.current) => {
     window.clearTimeout(saveTimer.current);
@@ -69,11 +74,11 @@ function CanvasInner() {
           expectedVersion: c.version,
         }, personal);
       } catch (e) {
-        if (e instanceof ApiError && e.status === 409) { announce("Canvas changed elsewhere; reloaded."); data.reload(); }
+        if (e instanceof ApiError && e.status === 409) { announce("Canvas changed elsewhere; reloaded."); reload(); }
         else setError(e);
       }
     }, 600);
-  }, [pid, personal, announce, data]);
+  }, [pid, personal, announce, reload]);
 
   const toggleFrameCollapse = useCallback((frameId: string) => {
     setFrames((prev) => {
@@ -100,15 +105,21 @@ function CanvasInner() {
     announce("Frame removed");
   }, [persist, announce]);
 
+  const toggleRef = useRef(toggleFrameCollapse);
+  const deleteRef = useRef(deleteFrame);
+  toggleRef.current = toggleFrameCollapse;
+  deleteRef.current = deleteFrame;
+
   useEffect(() => {
     if (!data.data) return;
     canvasRef.current = data.data.canvas;
-    const saved = data.data.canvas.nodes;
+    const saved = data.data.canvas.nodes ?? {};
     const loadedFrames = data.data.canvas.frames ?? [];
     setFrames(loadedFrames);
-    if (data.data.canvas.viewport && data.data.canvas.viewport.zoom > 0) {
-      setViewport(data.data.canvas.viewport);
-      rf.setViewport(data.data.canvas.viewport);
+    const vp = data.data.canvas.viewport;
+    if (vp && vp.zoom > 0 && (vp.x !== 0 || vp.y !== 0 || vp.zoom !== 1)) {
+      setViewport(vp);
+      try { rfRef.current.setViewport(vp); } catch { /* ignore if flow not mounted yet */ }
     }
     const rowCount: Record<string, number> = {};
     const mk = (id: string, type: ObjectType, title: string, subtitle?: string | null): Node<CardData, "card"> => {
@@ -121,7 +132,12 @@ function CanvasInner() {
       id: `frame:${fr.id}`,
       type: "frame",
       position: { x: fr.x, y: fr.y },
-      data: { frame: fr, onToggleCollapse: toggleFrameCollapse, onDelete: deleteFrame, editable: canEdit || personal },
+      data: {
+        frame: fr,
+        onToggleCollapse: (id: string) => toggleRef.current(id),
+        onDelete: (id: string) => deleteRef.current(id),
+        editable: canEdit || personal,
+      },
       zIndex: 0,
       deletable: false,
     }));
@@ -132,7 +148,7 @@ function CanvasInner() {
       ...data.data.scenes.map((s) => mk(s.id, "Scene", s.title, s.heading)),
       ...data.data.characters.map((c) => mk(c.id, "Character", c.name)),
     ]);
-  }, [data.data, canEdit, personal, rf, toggleFrameCollapse, deleteFrame]);
+  }, [data.data, canEdit, personal]);
 
   const cardNodes = useMemo(() => nodes.filter((n): n is Node<CardData, "card"> => n.type === "card"), [nodes]);
   const ids = useMemo(() => new Set(cardNodes.map((n) => n.id)), [cardNodes]);
@@ -175,7 +191,12 @@ function CanvasInner() {
       id: `frame:${fr.id}`,
       type: "frame",
       position: { x: fr.x, y: fr.y },
-      data: { frame: fr, onToggleCollapse: toggleFrameCollapse, onDelete: deleteFrame, editable: canEdit || personal },
+      data: {
+        frame: fr,
+        onToggleCollapse: (id: string) => toggleRef.current(id),
+        onDelete: (id: string) => deleteRef.current(id),
+        editable: canEdit || personal,
+      },
       zIndex: 0,
       deletable: false,
     };
@@ -227,7 +248,7 @@ function CanvasInner() {
           onEdgesDelete={(es) => es.forEach((e) => void client.retireRelation(pid, e.id, (e.data as { version: number }).version).then(changed, setError))}
           nodesConnectable={canEdit}
           edgesFocusable
-          fitView={!data.data?.canvas.viewport?.zoom}
+          fitView={!(data.data?.canvas.viewport && (data.data.canvas.viewport.x !== 0 || data.data.canvas.viewport.y !== 0 || data.data.canvas.viewport.zoom !== 1))}
           minZoom={0.2}
           deleteKeyCode={canEdit ? ["Delete", "Backspace"] : null}
         >
