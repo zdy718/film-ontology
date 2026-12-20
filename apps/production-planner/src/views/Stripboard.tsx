@@ -36,7 +36,7 @@ export function StripboardView() {
         description={b ? <>{b.schedule.dayCount} days · {b.schedule.scheduledScenes}/{b.schedule.totalScenes} scenes scheduled · {b.schedule.firstDate && `${formatDate(b.schedule.firstDate)} – ${formatDate(b.schedule.lastDate)}`}</> : "Loading…"}
         actions={
           <>
-            <Select aria-label="Schedule version" value={sid ?? ""} onChange={(e) => go("stripboard", e.target.value)} className="w-72">
+            <Select aria-label="Schedule version" value={sid ?? ""} onChange={(e) => go("stripboard", e.target.value)} className="w-auto min-w-72 max-w-full">
               {list.data?.map((s) => <option key={s.id} value={s.id}>{s.label} · {s.state.toLowerCase()}</option>)}
             </Select>
             {b && (

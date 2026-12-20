@@ -168,6 +168,41 @@ public class ProductionTests(FilmOsFactory f)
         Assert.Equal(13530m, baseline["budget"]!["totals"]!["total"]!.GetValue<decimal>());
     }
 
+    [Fact] // Budget Manager (spec §21): comparison pairs lines by the strongest evidence first and never mislabels a removed line
+    public async Task Budget_comparison_reports_a_removed_line_as_removed_not_as_a_change_to_its_neighbour()
+    {
+        var (u, pid, _, _) = await SeededAsync("Comparer");
+        async Task<(Guid Id, JsonNode Report)> BudgetAsync(string name, params (string Code, string Dept, string Desc, decimal Rate)[] rows)
+        {
+            var b = await u.Post($"/api/projects/{pid}/budgets", new { name, currency = "USD", contingencyPercent = 0 });
+            foreach (var r in rows)
+                b = await u.Post($"/api/projects/{pid}/budgets/{b["budget"]!.Id()}/lines",
+                    new { accountCode = r.Code, department = r.Dept, description = r.Desc, quantity = 1, unit = "flat", unitRate = r.Rate });
+            return (b["budget"]!.Id(), b);
+        }
+
+        // Three lines share account 3500 / Locations; the scenario removes the middle one.
+        var (aId, a) = await BudgetAsync("Baseline",
+            ("3500", "Locations", "House fee", 1500m), ("3500", "Locations", "Wave tank", 9500m), ("3500", "Locations", "Permits", 2400m),
+            ("3900", "Catering", "Catering (45 people)", 7700m));
+        var tank = a.A("lines").First(l => l!.S("description") == "Wave tank")!;
+        var scenario = await u.Post($"/api/projects/{pid}/budgets/{aId}/scenarios",
+            new { name = "No tank", overrides = new[] { new { lineId = tank.Id(), remove = true } } });
+        var cmp = await u.Get($"/api/projects/{pid}/budgets/compare?a={aId}&b={scenario["budget"]!.Id()}");
+        var changes = cmp.A("lines").Where(l => l!.S("change") != "same").Select(l => $"{l!.S("change")}:{l.S("description")}").ToList();
+        Assert.Equal(["removed:Wave tank"], changes);
+        Assert.Equal(-9500m, cmp["totalDelta"]!.GetValue<decimal>());
+
+        // A reworded line that is the only one left in its account and department still pairs up instead of showing as removed + added.
+        var (bId, _) = await BudgetAsync("Reworded",
+            ("3500", "Locations", "House fee", 1500m), ("3500", "Locations", "Wave tank", 9500m), ("3500", "Locations", "Permits", 2400m),
+            ("3900", "Catering", "Catering, 45 people", 8000m));
+        var reworded = await u.Get($"/api/projects/{pid}/budgets/compare?a={aId}&b={bId}");
+        var catering = Assert.Single(reworded.A("lines"), l => l!.S("accountCode") == "3900");
+        Assert.Equal("changed", catering!.S("change"));
+        Assert.Equal(300m, catering["delta"]!.GetValue<decimal>());
+    }
+
     [Fact] // Phase 6 gate: script → shot → take → media → editorial placement traces end to end
     public async Task Shots_takes_and_media_trace_back_to_the_scene_and_export_to_otio()
     {

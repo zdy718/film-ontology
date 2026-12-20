@@ -262,28 +262,36 @@ public sealed class BudgetService(OntologyWriter w, ProjectAccess access, Schedu
         var sameCurrency = ra.Budget.Currency == rb.Budget.Currency;
         var lines = new List<LineComparison>();
         var remainingB = new List<BudgetLineDto>(rb.Lines);
+        var matched = new Dictionary<BudgetLineDto, BudgetLineDto>(ReferenceEqualityComparer.Instance);
 
-        BudgetLineDto? TakeMatch(BudgetLineDto la)
+        // Match in passes, strongest evidence first, so a loose rule can never claim a line that a stricter rule needs.
+        // 1. Same account code and description.
+        foreach (var la in ra.Lines)
+            Claim(la, lb => lb.AccountCode == la.AccountCode && string.Equals(lb.Description, la.Description, StringComparison.OrdinalIgnoreCase));
+        // 2. Same account code and the same booked resource (e.g. a renamed cast line).
+        foreach (var la in ra.Lines.Where(l => !matched.ContainsKey(l) && l.ResourceId is not null))
+            Claim(la, lb => lb.AccountCode == la.AccountCode && lb.ResourceId == la.ResourceId);
+        // 3. A single leftover line on each side with the same account code and department (e.g. a reworded description).
+        var leftoverA = ra.Lines.Where(l => !matched.ContainsKey(l)).ToList();
+        foreach (var la in leftoverA)
         {
-            // Prefer exact AccountCode + Description, then ResourceId + AccountCode, then unique AccountCode + Department.
-            var idx = remainingB.FindIndex(lb => lb.AccountCode == la.AccountCode && string.Equals(lb.Description, la.Description, StringComparison.OrdinalIgnoreCase));
-            if (idx < 0 && la.ResourceId is not null)
-                idx = remainingB.FindIndex(lb => lb.AccountCode == la.AccountCode && lb.ResourceId == la.ResourceId);
-            if (idx < 0)
-            {
-                var sameCode = remainingB.Where(lb => lb.AccountCode == la.AccountCode && lb.Department == la.Department).ToList();
-                if (sameCode.Count == 1) idx = remainingB.IndexOf(sameCode[0]);
-            }
-            if (idx < 0) return null;
-            var match = remainingB[idx];
+            bool Same(BudgetLineDto x) => x.AccountCode == la.AccountCode && x.Department == la.Department;
+            if (leftoverA.Count(Same) != 1) continue;
+            var candidates = remainingB.Where(Same).ToList();
+            if (candidates.Count == 1) Claim(la, lb => ReferenceEquals(lb, candidates[0]));
+        }
+
+        void Claim(BudgetLineDto la, Predicate<BudgetLineDto> rule)
+        {
+            var idx = remainingB.FindIndex(rule);
+            if (idx < 0) return;
+            matched[la] = remainingB[idx];
             remainingB.RemoveAt(idx);
-            return match;
         }
 
         foreach (var la in ra.Lines)
         {
-            var lb = TakeMatch(la);
-            if (lb is not null)
+            if (matched.TryGetValue(la, out var lb))
             {
                 var delta = sameCurrency && la.Estimate is { } x && lb.Estimate is { } y ? y - x : (decimal?)null;
                 var unchanged = sameCurrency && la.Estimate == lb.Estimate && la.Quantity == lb.Quantity && la.UnitRate == lb.UnitRate;

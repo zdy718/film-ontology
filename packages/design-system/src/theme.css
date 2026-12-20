@@ -164,7 +164,8 @@
       max-height: none !important;
       overflow: visible !important;
     }
-    .no-print, header, nav, footer, [role="status"], [aria-label="Inspector"] {
+    /* Only app chrome opts out (it carries .no-print). Never hide by element type: views use <header> and <nav> for content (day headers, scene headers). */
+    .no-print {
       display: none !important;
     }
     main {

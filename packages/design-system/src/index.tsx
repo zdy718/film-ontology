@@ -227,8 +227,10 @@ export function AppShell({ product, project, nav, active, onNavigate, inspector,
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) return;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) {
-        const idx = Number(e.key) - 1;
+      // Match the physical key: on macOS, Alt+1 produces "¡" in e.key, so e.key never reads as a digit.
+      const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+      if (e.altKey && !e.metaKey && !e.ctrlKey && digit) {
+        const idx = Number(digit) - 1;
         if (nav[idx]) {
           e.preventDefault();
           onNavigate(nav[idx]!.id);
@@ -242,7 +244,7 @@ export function AppShell({ product, project, nav, active, onNavigate, inspector,
 
   const navContent = (
     <nav aria-label="Workspace" className={cx(
-      "shrink-0 overflow-y-auto border-r border-line bg-canvas px-5 py-7",
+      "no-print shrink-0 overflow-y-auto border-r border-line bg-canvas px-5 py-7",
       narrow ? "fixed inset-y-12 left-0 z-30 w-[230px] shadow-2xl" : "w-[210px]",
     )}>
       <p className="section-label mb-3" aria-hidden>Index</p>
