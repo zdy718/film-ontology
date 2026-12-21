@@ -189,7 +189,7 @@ public class ProductionTests(FilmOsFactory f)
         var scenario = await u.Post($"/api/projects/{pid}/budgets/{aId}/scenarios",
             new { name = "No tank", overrides = new[] { new { lineId = tank.Id(), remove = true } } });
         var cmp = await u.Get($"/api/projects/{pid}/budgets/compare?a={aId}&b={scenario["budget"]!.Id()}");
-        var changes = cmp.A("lines").Where(l => l!.S("change") != "same").Select(l => $"{l!.S("change")}:{l.S("description")}").ToList();
+        var changes = cmp.A("lines").Where(l => l!.S("change") != "same").Select(l => $"{l!.S("change")}:{l!.S("description")}").ToList();
         Assert.Equal(["removed:Wave tank"], changes);
         Assert.Equal(-9500m, cmp["totalDelta"]!.GetValue<decimal>());
 
@@ -198,8 +198,8 @@ public class ProductionTests(FilmOsFactory f)
             ("3500", "Locations", "House fee", 1500m), ("3500", "Locations", "Wave tank", 9500m), ("3500", "Locations", "Permits", 2400m),
             ("3900", "Catering", "Catering, 45 people", 8000m));
         var reworded = await u.Get($"/api/projects/{pid}/budgets/compare?a={aId}&b={bId}");
-        var catering = Assert.Single(reworded.A("lines"), l => l!.S("accountCode") == "3900");
-        Assert.Equal("changed", catering!.S("change"));
+        var catering = Assert.Single(reworded.A("lines"), l => l!.S("accountCode") == "3900")!;
+        Assert.Equal("changed", catering.S("change"));
         Assert.Equal(300m, catering["delta"]!.GetValue<decimal>());
     }
 
