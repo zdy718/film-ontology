@@ -176,7 +176,7 @@ Every major data-model choice is recorded in [`docs/adr/`](docs/adr/). Two decis
 - `packages/ontology-sdk`: typed TypeScript API client + RFC-4180 CSV/JSON export utilities
 - `packages/design-system`: shared dark/light/high-contrast themes, `@media print` styles, WCAG 2.2 AA focus-trapped Drawers, arrow-key Tabs, `⌘K` Command Palette, and `Alt+1..9` navigation
 - `fixtures/fountain/`: sample Fountain screenplays (including `salt-and-static.fountain`)
-- `docs/`: [ADRs](docs/adr/), [Ontology Glossary](docs/ontology-glossary.md), [Fountain Support](docs/fountain-support.md), [Roadmap](docs/ROADMAP.md), and [`Film_OS_Master_Specification_v0.2.md`](Film_OS_Master_Specification_v0.2.md)
+- `docs/`: [ADRs](docs/adr/), [Ontology Glossary](docs/ontology-glossary.md), [Fountain Support](docs/fountain-support.md), and [Roadmap](docs/ROADMAP.md)
 - `infra/`: `docker-compose.yml` for local PostgreSQL 17
 
 ---
