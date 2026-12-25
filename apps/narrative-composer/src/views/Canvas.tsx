@@ -28,6 +28,18 @@ function CanvasInner() {
   const announce = useAnnounce();
   const rf = useReactFlow();
   const [personal, setPersonal] = useState(false);
+  const [flowMode, setFlowMode] = useState<"light" | "dark">(() =>
+    document.documentElement.dataset.theme === "dark" || document.documentElement.dataset.theme === "high-contrast" ? "dark" : "light",
+  );
+  useEffect(() => {
+    const sync = () => {
+      const t = document.documentElement.dataset.theme;
+      setFlowMode(t === "dark" || t === "high-contrast" ? "dark" : "light");
+    };
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
   const data = useAsync(async () => {
     const [ideas, events, scenes, characters, relations, canvas, types] = await Promise.all([
       client.ideas(pid), client.events(pid), client.scenes(pid), client.characters(pid), client.relations(pid), client.canvas(pid, personal), client.relationTypes(),
@@ -237,7 +249,7 @@ function CanvasInner() {
       )}
       <div className="m-6 mt-3 min-h-[480px] flex-1 overflow-hidden border border-line bg-surface" aria-label="Canvas. A keyboard equivalent for links is available via Link objects and Inspector.">
         <ReactFlow
-          colorMode="dark"
+          colorMode={flowMode}
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -347,15 +359,15 @@ function FrameNode({ data }: NodeProps<Node<FrameData, "frame">>) {
   const { frame, onToggleCollapse, onDelete, editable } = data;
   return (
     <div
-      className="border border-dashed border-line-strong bg-accent-soft/40"
+      className="rounded-sm border border-dashed border-line-strong bg-accent-soft/30"
       style={{ width: frame.width, height: frame.collapsed ? 34 : frame.height }}
     >
-      <div className="flex items-center justify-between border-b border-line bg-canvas/90 px-2.5 py-1 text-[11px]">
+      <div className="flex items-center justify-between border-b border-line bg-surface/95 px-2.5 py-1 text-[11px]">
         <span className="section-label text-ink">{frame.title}</span>
         {editable && (
           <div className="flex items-center gap-2 text-ink-faint">
-            <button type="button" onClick={() => onToggleCollapse(frame.id)} className="hover:text-ink">{frame.collapsed ? "expand" : "collapse"}</button>
-            <button type="button" onClick={() => onDelete(frame.id)} className="hover:text-danger">×</button>
+            <button type="button" onClick={() => onToggleCollapse(frame.id)} className="cursor-pointer hover:text-ink">{frame.collapsed ? "expand" : "collapse"}</button>
+            <button type="button" onClick={() => onDelete(frame.id)} className="cursor-pointer hover:text-danger">×</button>
           </div>
         )}
       </div>
@@ -365,11 +377,11 @@ function FrameNode({ data }: NodeProps<Node<FrameData, "frame">>) {
 
 function Card({ data, selected }: NodeProps<Node<CardData, "card">>) {
   return (
-    <div className={`w-56 border bg-canvas px-3 py-2 ${selected ? "border-ink" : "border-line-strong hover:border-ink-faint"}`}
-      style={{ borderLeft: `2px solid var(--color-kind-${data.kind})` }}>
+    <div className={`w-56 rounded-sm border bg-surface px-3 py-2 shadow-xs transition-colors ${selected ? "border-accent ring-1 ring-accent/30" : "border-line-strong hover:border-ink"}`}
+      style={{ borderLeft: `3px solid var(--color-kind-${data.kind})` }}>
       <Handle type="target" position={Position.Left} />
-      <p className="text-[10px] lowercase tracking-wide" style={{ color: `var(--color-kind-${data.kind})` }}>{data.kind}</p>
-      <p className="truncate text-[13px] text-ink">{data.title}</p>
+      <p className="font-mono text-[10px] font-medium lowercase tracking-wide" style={{ color: `var(--color-kind-${data.kind})` }}>{data.kind}</p>
+      <p className="truncate text-[13px] font-medium text-ink">{data.title}</p>
       {data.subtitle && <p className="truncate font-mono text-[11px] text-ink-muted">{data.subtitle}</p>}
       <Handle type="source" position={Position.Right} />
     </div>

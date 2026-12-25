@@ -146,11 +146,11 @@ function DayColumn({ day, board, editable, over, issuesByWork, onEditDay, onEdit
   const act = useAction();
   const load = day.windowMinutes ? day.estimatedMinutes / day.windowMinutes : 0;
   return (
-    <section aria-label={`Day ${day.dayNumber}`} className={cx("flex w-64 shrink-0 flex-col border bg-canvas", over ? "border-ink" : "border-line")} {...dnd}>
-      <header className="border-b border-line px-3 py-2">
+    <section aria-label={`Day ${day.dayNumber}`} className={cx("surface-card flex w-68 shrink-0 flex-col overflow-hidden", over ? "border-accent ring-1 ring-accent/30" : "border-line")} {...dnd}>
+      <header className="border-b border-line bg-sunken/60 px-3 py-2.5">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-[13px] text-ink">Day {day.dayNumber}{day.unit !== "Main" ? <span className="ml-1 text-[10px] text-ink-faint">({day.unit})</span> : null}</h3>
-          <span className="text-[11px] text-ink-muted">{formatDate(day.date, "long")}</span>
+          <h3 className="font-mono text-[12px] font-semibold uppercase tracking-wide text-ink">Day {String(day.dayNumber).padStart(2, "0")}{day.unit !== "Main" ? <span className="ml-1 font-normal text-[10px] text-ink-faint">({day.unit})</span> : null}</h3>
+          <span className="font-mono text-[11px] text-ink-muted">{formatDate(day.date, "long")}</span>
         </div>
         <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-ink-faint">
           <span>{hm(day.callTime, "--:--")}–{hm(day.wrapTime, "--:--")}</span>
@@ -197,7 +197,7 @@ function StripCard({ strip, board, editable, issues, onEdit, onUp, onDown }: {
   const color = stripColor(strip.setting, strip.timeOfDay);
   return (
     <li draggable={editable} onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ kind: "work", id: strip.workId }))}
-      className={cx("border border-line bg-surface text-[12px]", editable && "cursor-grab", strip.status === "Completed" && "opacity-60", strip.sceneRetired && "border-danger")}
+      className={cx("rounded-xs border bg-surface text-[12px] transition-colors hover:border-line-strong", editable && "cursor-grab", strip.status === "Completed" && "opacity-65", strip.sceneRetired ? "border-danger bg-danger-soft/50" : "border-line")}
       style={{ borderLeft: `4px solid ${color}` }}>
       <button type="button" className="block w-full px-2 py-1.5 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <div className="flex items-center gap-2">

@@ -110,12 +110,12 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
   };
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-20" onClick={onClose}>
+    <div className="no-print fixed inset-0 z-50 flex items-start justify-center bg-black/35 px-4 pt-20 backdrop-blur-[1px]" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-full max-w-lg border border-line-strong bg-canvas"
+        className="w-full max-w-lg overflow-hidden rounded-sm border border-line-strong bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -136,20 +136,20 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
           }
         }}
       >
-        <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-          <span className="text-xs text-ink-faint" aria-hidden>⌘</span>
+        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+          <span className="font-mono text-xs font-semibold text-accent" aria-hidden>⌘K</span>
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command or view name…"
+            placeholder="Type a view, module, or command…"
             aria-label="Search commands"
             className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-faint focus:outline-none"
           />
-          <button type="button" onClick={onClose} className="text-[11px] text-ink-faint hover:text-ink">esc</button>
+          <button type="button" onClick={onClose} className="cursor-pointer font-mono text-[11px] text-ink-faint hover:text-ink">esc</button>
         </div>
-        <ul role="listbox" aria-label="Commands" className="max-h-72 overflow-y-auto py-1">
+        <ul role="listbox" aria-label="Commands" className="max-h-80 overflow-y-auto p-1.5">
           {filtered.length === 0 ? (
             <li className="px-4 py-6 text-center text-xs text-ink-faint">No matching commands.</li>
           ) : (
@@ -159,15 +159,15 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
                   type="button"
                   onMouseEnter={() => setSelected(i)}
                   onClick={() => exec(cmd)}
-                  className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-[13px] ${
+                  className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xs px-3 py-2 text-left text-[13px] transition-colors ${
                     i === selected ? "bg-accent-soft text-ink" : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   <span>
-                    {cmd.group && <span className="mr-2 text-[11px] uppercase tracking-wider text-ink-faint">{cmd.group}</span>}
-                    {cmd.label}
+                    {cmd.group && <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-ink-faint">{cmd.group}</span>}
+                    <span className={i === selected ? "font-medium text-ink" : ""}>{cmd.label}</span>
                   </span>
-                  {cmd.shortcut && <kbd className="border border-line px-1.5 py-0.5 text-[10px] text-ink-faint">{cmd.shortcut}</kbd>}
+                  {cmd.shortcut && <kbd className="rounded-xs border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">{cmd.shortcut}</kbd>}
                 </button>
               </li>
             ))

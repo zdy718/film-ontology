@@ -209,28 +209,28 @@ function Editor({ detail }: { detail: SequenceDetail }) {
         {/* Preview monitor */}
         <div className="flex min-h-0 flex-col items-center gap-3 overflow-hidden border-r border-line p-4">
           <div className="grid min-h-0 w-full flex-1 place-items-center [container-type:size]">
-            <div className="relative grid aspect-[2.39/1] w-[min(100cqw,calc(100cqh*2.39),48rem)] place-items-center overflow-hidden border border-line bg-black">
+            <div className="relative grid aspect-[2.39/1] w-[min(100cqw,calc(100cqh*2.39),48rem)] place-items-center overflow-hidden rounded-xs border border-line-strong bg-[#0c0d10] shadow-md">
               {picture?.frames[frameIdx]?.imageUrl ? (
                 <img src={picture.frames[frameIdx]!.imageUrl!} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
               ) : (
                 <div className="px-8 text-center">
-                  <p className="text-[18px] tracking-[-0.02em] text-ink">{picture ? picture.label : "—"}</p>
-                  {picture?.sourceSubtitle && <p className="mt-1 text-[12px] text-ink-muted">{picture.sourceSubtitle}</p>}
-                  {frameIdx >= 0 && <p className="mt-3 text-[13px] text-ink-muted">“{picture!.frames[frameIdx]!.caption}”</p>}
-                  {picture?.placeholder && <p className="mt-2 text-[11px] uppercase tracking-[0.1em] text-warn">placeholder</p>}
+                  <p className="text-[18px] tracking-[-0.02em] text-[#f4f4f1]">{picture ? picture.label : "—"}</p>
+                  {picture?.sourceSubtitle && <p className="mt-1 font-mono text-[12px] text-[#a3a8b0]">{picture.sourceSubtitle}</p>}
+                  {frameIdx >= 0 && <p className="mt-3 text-[13px] text-[#d1d5db]">“{picture!.frames[frameIdx]!.caption}”</p>}
+                  {picture?.placeholder && <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.1em] text-[#fbbf24]">placeholder</p>}
                 </div>
               )}
               {activeMarkers.length > 0 && (
                 <div className="absolute left-3 top-2 flex flex-wrap gap-1.5">
                   {activeMarkers.map((c) => (
-                    <span key={c.id} className="border border-warn/50 bg-black/80 px-2 py-0.5 text-[11px] text-warn">{c.label}{c.text ? `: ${c.text}` : ""}</span>
+                    <span key={c.id} className="border border-[#fbbf24]/50 bg-black/80 px-2 py-0.5 font-mono text-[11px] text-[#fbbf24]">{c.label}{c.text ? `: ${c.text}` : ""}</span>
                   ))}
                 </div>
               )}
               {activeDialogue.length > 0 && (
                 <div className="absolute bottom-3 left-1/2 flex max-w-[85%] -translate-x-1/2 flex-col items-center gap-1">
                   {activeDialogue.map((c) => (
-                    <p key={c.id} className="bg-black/80 px-2.5 py-0.5 text-center text-[12px] text-ink">{c.text ?? c.label}</p>
+                    <p key={c.id} className="bg-black/85 px-2.5 py-0.5 text-center text-[12px] text-[#f4f4f1]">{c.text ?? c.label}</p>
                   ))}
                 </div>
               )}

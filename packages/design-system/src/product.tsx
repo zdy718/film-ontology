@@ -112,10 +112,10 @@ export function useAction() {
 
 export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "ok" | "warn" | "danger" }) {
   return (
-    <div className="border border-line px-4 py-3">
+    <div className="surface-card px-4 py-3.5">
       <p className="section-label">{label}</p>
-      <p className={cx("mt-2 text-[22px] tracking-[-0.02em] tabular-nums", tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : tone === "ok" ? "text-ok" : "text-ink")}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-ink-faint">{hint}</p>}
+      <p className={cx("mt-1.5 font-mono text-[22px] font-semibold tracking-[-0.02em] tabular-nums", tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : tone === "ok" ? "text-ok" : "text-ink")}>{value}</p>
+      {hint && <p className="mt-1 text-[12px] text-ink-faint">{hint}</p>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: ReactNode }[]; label: string }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-4 text-[13px]">
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-5 border-b border-line text-[13px]">
       {options.map((o, idx) => {
         const selected = value === o.id;
         return (
@@ -148,7 +148,10 @@ export function Tabs<T extends string>({ value, onChange, options, label }: { va
                 refs.current[next]?.focus();
               }
             }}
-            className={cx("pb-1 lowercase underline-offset-[6px]", selected ? "text-ink underline decoration-ink" : "text-ink-muted hover:text-ink hover:underline decoration-line-strong")}
+            className={cx(
+              "-mb-px cursor-pointer border-b-2 pb-2 lowercase transition-colors",
+              selected ? "border-accent font-medium text-ink" : "border-transparent text-ink-muted hover:border-line-strong hover:text-ink",
+            )}
           >
             {o.label}
           </button>
@@ -159,12 +162,12 @@ export function Tabs<T extends string>({ value, onChange, options, label }: { va
 }
 
 export const table = {
-  wrap: "w-full border border-line text-[13px]",
-  head: "border-b border-line text-left text-[11px] uppercase tracking-[0.08em] text-ink-faint",
-  th: "px-3 py-2 font-normal",
-  row: "border-t border-line align-top hover:bg-sunken/60",
-  td: "px-3 py-2",
-  num: "px-3 py-2 text-right tabular-nums",
+  wrap: "w-full overflow-hidden rounded-sm border border-line bg-surface text-[13px]",
+  head: "border-b border-line bg-sunken/70 text-left font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint",
+  th: "px-3.5 py-2.5 font-medium",
+  row: "border-t border-line align-top transition-colors hover:bg-sunken/40",
+  td: "px-3.5 py-2.5",
+  num: "px-3.5 py-2.5 text-right font-mono tabular-nums",
 };
 
 export function money(n: number | null | undefined, currency = "USD", opts?: { compact?: boolean }) {
@@ -224,14 +227,14 @@ export function Drawer({ title, onClose, children, footer }: { title: string; on
   }, []);
 
   return (
-    <div className="no-print fixed inset-0 z-40 flex justify-end bg-black/60" onClick={onClose}>
-      <aside ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="flex h-full w-full max-w-md flex-col border-l border-line-strong bg-canvas focus:outline-none" onClick={(e) => e.stopPropagation()}>
+    <div className="no-print fixed inset-0 z-40 flex justify-end bg-black/35 backdrop-blur-[1px]" onClick={onClose}>
+      <aside ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="flex h-full w-full max-w-md flex-col border-l border-line-strong bg-surface shadow-2xl focus:outline-none" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 className="section-label">{title}</h2>
-          <button type="button" className="text-xs text-ink-muted underline underline-offset-4 hover:text-ink" onClick={onClose}>close</button>
+          <button type="button" className="cursor-pointer font-mono text-xs text-ink-muted underline underline-offset-4 hover:text-ink" onClick={onClose}>close</button>
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2 border-t border-line bg-canvas/70 px-5 py-3">{footer}</div>}
       </aside>
     </div>
   );
@@ -242,14 +245,14 @@ export function Meter({ value, max, label, tone }: { value: number; max: number;
   const pct = max <= 0 ? 0 : Math.min(100, Math.round((value / max) * 100));
   return (
     <div className="flex items-center gap-2" title={label}>
-      <div className="h-1.5 flex-1 bg-sunken" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
-        <div className={cx("h-full", tone === "danger" ? "bg-danger" : tone === "warn" ? "bg-warn" : tone === "ok" ? "bg-ok" : "bg-ink")} style={{ width: `${pct}%` }} />
+      <div className="h-1.5 flex-1 overflow-hidden rounded-xs bg-sunken" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
+        <div className={cx("h-full", tone === "danger" ? "bg-danger" : tone === "warn" ? "bg-warn" : tone === "ok" ? "bg-ok" : "bg-accent")} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-10 text-right text-[11px] tabular-nums text-ink-muted">{pct}%</span>
+      <span className="w-10 text-right font-mono text-[11px] tabular-nums text-ink-muted">{pct}%</span>
     </div>
   );
 }
 
 export function SceneNo({ n }: { n: string | null | undefined }) {
-  return <span className="inline-block min-w-8 border border-line-strong px-1 text-center text-[11px] tabular-nums text-ink">{n ?? "—"}</span>;
+  return <span className="inline-block min-w-8 rounded-xs border border-line-strong bg-sunken/80 px-1.5 py-0.5 text-center font-mono text-[11px] font-medium tabular-nums text-ink">{n ?? "—"}</span>;
 }

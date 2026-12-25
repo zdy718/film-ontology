@@ -54,7 +54,8 @@ export function ReadView() {
       />
       <ErrorBanner error={drafts.error} />
       {draft && (
-        <article className="mx-auto max-w-[46rem] px-10 py-12 text-[13px] leading-[1.55]" style={{ fontFamily: "var(--font-script)" }}>
+        <div className="px-4 py-6">
+          <article className="surface-card mx-auto max-w-[46rem] px-10 py-12 text-[13px] leading-[1.55]" style={{ fontFamily: "var(--font-script)" }}>
           <div className="mb-16 text-center">
             <h2 className="text-[18px] font-semibold uppercase tracking-[0.06em] text-ink">{draft.title}</h2>
             {Object.entries(draft.titlePage).filter(([k]) => k !== "Title").map(([k, v]) => (
@@ -65,7 +66,8 @@ export function ReadView() {
             const sceneNum = draft.scenes.findIndex((x) => x.sceneId === s.sceneId) + 1;
             return <ScriptPage key={s.sceneId} heading={s.heading} blocks={s.blocks} number={String(sceneNum)} />;
           })}
-        </article>
+          </article>
+        </div>
       )}
     </div>
   );

@@ -1,85 +1,103 @@
 /*
- * Film OS design tokens: dark only.
- * Visual language: near-black canvas, one monospace face, 1px hairline rules, square corners, lowercase indexes,
- * small uppercase section labels, and colour reserved for meaning (status and object kind). Status is never colour-only
- * (spec §9, §26): every badge carries text.
+ * Film OS — Braun / Swiss Lab Design System
+ * Visual language: warm alabaster drafting canvas (#f4f4f1), crisp pure-white instrument surfaces (#ffffff),
+ * grotesque sans hierarchy paired with tabular Geist Mono telemetry, 1px hairline rules, 2px precision corners,
+ * and Dieter Rams International Signal Orange (#e54815) reserved strictly for primary actions and active state.
+ * Status is never colour-only (spec §9, §26): every badge carries text.
  */
 @import "@fontsource/geist-mono/400.css";
 @import "@fontsource/geist-mono/500.css";
 @import "@fontsource/geist-mono/600.css";
 
 @theme static {
-  --font-sans: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Helvetica Neue", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-script: "Courier Prime", "Courier New", Courier, monospace;
 
-  /* Surfaces: flat layers separated by rules rather than shadows. */
-  --color-canvas: #0a0a0a;
-  --color-surface: #0d0d0d;
-  --color-sunken: #161616;
-  --color-line: #262626;
-  --color-line-strong: #3a3a3a;
+  /* Surfaces: warm alabaster lab canvas, crisp white instrument panels, recessed wells. */
+  --color-canvas: #f4f4f1;
+  --color-surface: #ffffff;
+  --color-sunken: #eaeae4;
+  --color-line: #dcdcd4;
+  --color-line-strong: #b8b8ae;
 
-  /* Ink: white at 93 / 68 / 50 % (all ≥ 4.5:1 on canvas). */
-  --color-ink: #ededed;
-  --color-ink-muted: #adadad;
-  --color-ink-faint: #858585;
+  /* Ink: deep calibrated charcoal (all ≥ 4.6:1 on canvas & surface). */
+  --color-ink: #111315;
+  --color-ink-muted: #52565c;
+  --color-ink-faint: #686d75;
 
-  /* Accent is ink itself: selection and primary actions are inverted, not tinted. */
-  --color-accent: #ededed;
-  --color-accent-strong: #ffffff;
-  --color-accent-soft: rgb(255 255 255 / 0.07);
-  --color-on-accent: #0a0a0a;
+  /* Braun International Signal Orange reserved for primary actions & active indicators. */
+  --color-accent: #e54815;
+  --color-accent-strong: #c73a0d;
+  --color-accent-soft: rgb(229 72 21 / 0.09);
+  --color-on-accent: #ffffff;
 
-  --color-ok: #7cc595;
-  --color-ok-soft: rgb(124 197 149 / 0.1);
-  --color-warn: #e0b25c;
-  --color-warn-soft: rgb(224 178 92 / 0.1);
-  --color-danger: #ef8277;
-  --color-danger-soft: rgb(239 130 119 / 0.1);
+  /* Semantic status (WCAG 2.2 AA daylight calibrated). */
+  --color-ok: #15803d;
+  --color-ok-soft: rgb(21 128 61 / 0.1);
+  --color-warn: #b45309;
+  --color-warn-soft: rgb(180 83 9 / 0.11);
+  --color-danger: #dc2626;
+  --color-danger-soft: rgb(220 38 38 / 0.1);
 
-  --color-kind-idea: #d4bf72;
-  --color-kind-event: #b0a2e6;
-  --color-kind-scene: #8db6de;
-  --color-kind-character: #79c8b6;
-  --color-kind-provisional: #8a8a8a;
+  /* Canonical ontology object kinds. */
+  --color-kind-idea: #a16207;
+  --color-kind-event: #6d28d9;
+  --color-kind-scene: #1d4ed8;
+  --color-kind-character: #0f766e;
+  --color-kind-provisional: #52565c;
 
-  /* Square corners everywhere. */
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
+  /* Industry-standard stripboard bars (INT/DAY, EXT/DAY, INT/NIGHT, EXT/NIGHT). */
+  --color-strip-int-day: #94a3b8;
+  --color-strip-ext-day: #ca8a04;
+  --color-strip-int-night: #2563eb;
+  --color-strip-ext-night: #15803d;
 
-  --tracking-label: 0.12em;
+  /* Precision 2px Braun hardware geometry. */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+
+  --tracking-label: 0.10em;
+  --shadow-card: 0 1px 2px rgb(17 19 21 / 0.04);
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     color: var(--color-ink);
     background: var(--color-canvas);
     font-family: var(--font-sans);
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: "ss01";
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
-  body { background: var(--color-canvas); }
-  ::selection { background: var(--color-ink); color: var(--color-canvas); }
-  :focus-visible { outline: 1px solid var(--color-ink); outline-offset: 2px; }
+  body { background: var(--color-canvas); color: var(--color-ink); }
+  ::selection { background: var(--color-accent); color: var(--color-on-accent); }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   input[type="file"] { color: var(--color-ink-muted); font-size: 12px; }
   input[type="file"]::file-selector-button {
-    font: inherit; color: var(--color-ink); background: transparent;
-    border: 1px solid var(--color-line-strong); padding: 4px 10px; margin-right: 10px; cursor: pointer;
+    font: inherit; color: var(--color-ink); background: var(--color-surface);
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm);
+    padding: 4px 10px; margin-right: 10px; cursor: pointer;
   }
   input[type="file"]::file-selector-button:hover { border-color: var(--color-ink); }
-  input[type="checkbox"] { accent-color: var(--color-ink); }
+  input[type="checkbox"] { accent-color: var(--color-accent); }
   table { font-variant-numeric: tabular-nums; }
   td { overflow-wrap: anywhere; }
-  thead th { font-weight: 400; text-transform: uppercase; letter-spacing: var(--tracking-label); font-size: 11px; }
-  details > summary { list-style: none; }
-  details > summary::before { content: "+ "; color: var(--color-ink-faint); }
+  thead th {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-label);
+    font-size: 11px;
+  }
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::before { content: "+ "; color: var(--color-ink-faint); font-family: var(--font-mono); }
   details[open] > summary::before { content: "− "; }
   * { scrollbar-color: var(--color-line-strong) transparent; scrollbar-width: thin; }
 
@@ -90,51 +108,65 @@
   html[data-density="compact"] { font-size: 13px; }
   html[data-density="comfortable"] { font-size: 14px; }
 
-  /* Light and high-contrast themes (spec §9 WCAG 2.2 AA). */
-  html[data-theme="light"] {
-    color-scheme: light;
-    --color-canvas: #fafafa;
-    --color-surface: #f4f4f5;
-    --color-sunken: #e4e4e7;
-    --color-line: #d4d4d8;
-    --color-line-strong: #a1a1aa;
-    --color-ink: #111113;
-    --color-ink-muted: #52525b;
-    --color-ink-faint: #63636e;
-    --color-accent: #111113;
-    --color-accent-strong: #000000;
-    --color-accent-soft: rgb(0 0 0 / 0.06);
-    --color-on-accent: #fafafa;
-    --color-ok: #15803d;
-    --color-ok-soft: rgb(21 128 61 / 0.1);
-    --color-warn: #a16207;
-    --color-warn-soft: rgb(161 98 7 / 0.12);
-    --color-danger: #b91c1c;
-    --color-danger-soft: rgb(185 28 28 / 0.1);
-    --color-kind-idea: #854d0e;
-    --color-kind-event: #5b21b6;
-    --color-kind-scene: #1d4ed8;
-    --color-kind-character: #0f766e;
-    --color-kind-provisional: #52525b;
+  /* Optional alternate theme: Foundry / Dark Telemetry Instrument. */
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #0b0d10;
+    --color-surface: #111419;
+    --color-sunken: #080a0c;
+    --color-line: #232832;
+    --color-line-strong: #343c4a;
+    --color-ink: #eef2f6;
+    --color-ink-muted: #9aa4b2;
+    --color-ink-faint: #758090;
+    --color-accent: #38bdf8;
+    --color-accent-strong: #7dd3fc;
+    --color-accent-soft: rgb(56 189 248 / 0.13);
+    --color-on-accent: #07131a;
+    --color-ok: #34d399;
+    --color-ok-soft: rgb(52 211 153 / 0.12);
+    --color-warn: #fbbf24;
+    --color-warn-soft: rgb(251 191 36 / 0.12);
+    --color-danger: #f87171;
+    --color-danger-soft: rgb(248 113 113 / 0.12);
+    --color-kind-idea: #e5c96b;
+    --color-kind-event: #b4a7eb;
+    --color-kind-scene: #7cb3e6;
+    --color-kind-character: #6bcbb8;
+    --color-kind-provisional: #8d96a5;
+    --color-strip-int-day: #e2e8f0;
+    --color-strip-ext-day: #facc15;
+    --color-strip-int-night: #60a5fa;
+    --color-strip-ext-night: #34d399;
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset;
   }
 
+  /* High-contrast accessibility theme (WCAG 2.2 AAA). */
   html[data-theme="high-contrast"] {
     color-scheme: dark;
     --color-canvas: #000000;
-    --color-surface: #050505;
-    --color-sunken: #141414;
-    --color-line: #666666;
-    --color-line-strong: #aaaaaa;
+    --color-surface: #0a0a0a;
+    --color-sunken: #161616;
+    --color-line: #777777;
+    --color-line-strong: #c0c0c0;
     --color-ink: #ffffff;
     --color-ink-muted: #e5e5e5;
-    --color-ink-faint: #cccccc;
-    --color-accent: #ffffff;
-    --color-accent-strong: #ffffff;
-    --color-accent-soft: rgb(255 255 255 / 0.18);
+    --color-ink-faint: #d0d0d0;
+    --color-accent: #ff6b35;
+    --color-accent-strong: #ff8559;
+    --color-accent-soft: rgb(255 107 53 / 0.22);
     --color-on-accent: #000000;
     --color-ok: #86efac;
+    --color-ok-soft: rgb(134 239 172 / 0.18);
     --color-warn: #fde047;
+    --color-warn-soft: rgb(253 224 71 / 0.18);
     --color-danger: #fca5a5;
+    --color-danger-soft: rgb(252 165 165 / 0.18);
+    --color-strip-int-day: #ffffff;
+    --color-strip-ext-day: #fde047;
+    --color-strip-int-night: #93c5fd;
+    --color-strip-ext-night: #86efac;
+    --shadow-card: none;
   }
 
   /* Clean white-paper printing for scripts, call sheets, storyboards, and daily production reports (spec §34). */
@@ -155,6 +187,7 @@
       --color-ink: #000000;
       --color-ink-muted: #333333;
       --color-ink-faint: #555555;
+      --color-accent: #111111;
       --color-ok: #166534;
       --color-warn: #854d0e;
       --color-danger: #991b1b;
@@ -164,7 +197,6 @@
       max-height: none !important;
       overflow: visible !important;
     }
-    /* Only app chrome opts out (it carries .no-print). Never hide by element type: views use <header> and <nav> for content (day headers, scene headers). */
     .no-print {
       display: none !important;
     }
@@ -172,6 +204,7 @@
       width: 100% !important;
       max-width: none !important;
       padding: 0 !important;
+      background-image: none !important;
     }
     table { page-break-inside: auto; }
     tr, .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
@@ -179,37 +212,53 @@
   }
 }
 
-/* React Flow, dark (paired with colorMode="dark"). */
+/* React Flow synchronized with active Braun / Foundry / Contrast theme tokens. */
 .react-flow {
   --xy-background-color: var(--color-canvas);
-  --xy-background-pattern-color: #222;
+  --xy-background-pattern-color: var(--color-line);
   --xy-edge-stroke: var(--color-line-strong);
-  --xy-edge-stroke-selected: var(--color-ink);
-  --xy-edge-label-background-color: var(--color-canvas);
-  --xy-edge-label-color: var(--color-ink-faint);
-  --xy-connectionline-stroke: var(--color-ink);
-  --xy-handle-background-color: var(--color-canvas);
-  --xy-handle-border-color: var(--color-ink-muted);
+  --xy-edge-stroke-selected: var(--color-accent);
+  --xy-edge-label-background-color: var(--color-surface);
+  --xy-edge-label-color: var(--color-ink-muted);
+  --xy-connectionline-stroke: var(--color-accent);
+  --xy-handle-background-color: var(--color-surface);
+  --xy-handle-border-color: var(--color-line-strong);
   --xy-minimap-background-color: var(--color-surface);
-  --xy-minimap-mask-background-color: rgb(0 0 0 / 0.6);
+  --xy-minimap-mask-background-color: rgb(17 19 21 / 0.08);
   --xy-minimap-node-background-color: var(--color-line-strong);
   --xy-controls-button-background-color: var(--color-surface);
   --xy-controls-button-background-color-hover: var(--color-sunken);
   --xy-controls-button-color: var(--color-ink-muted);
   --xy-controls-button-border-color: var(--color-line);
   --xy-attribution-background-color: transparent;
-  font-family: var(--font-mono);
+  --xy-node-border-radius-default: 2px;
+  font-family: var(--font-sans);
 }
-.react-flow__edge-text { font-size: 10px; }
-.react-flow__controls, .react-flow__minimap { border: 1px solid var(--color-line); box-shadow: none; }
+html[data-theme="dark"] .react-flow,
+html[data-theme="high-contrast"] .react-flow {
+  --xy-minimap-mask-background-color: rgb(0 0 0 / 0.55);
+}
+.react-flow__edge-text { font-family: var(--font-mono); font-size: 10px; }
+.react-flow__controls, .react-flow__minimap {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}
 
-/* Section label: small, uppercase, tracked, faint ("PROJECTS", "EXPERIENCE"). */
+/* Swiss section kicker: monospace, tracked, uppercase. */
 @utility section-label {
+  font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
   color: var(--color-ink-faint);
 }
 
-.react-flow { --xy-node-border-radius-default: 0; }
+/* Tactile instrument card elevation. */
+@utility surface-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}

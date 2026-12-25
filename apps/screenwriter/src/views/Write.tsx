@@ -199,13 +199,13 @@ function Editor({ initial, onReload }: { initial: ScriptDraft; onReload: () => v
       ) : null}
       <div className="flex min-h-0 flex-1">
         {!focusMode && (
-          <nav aria-label="Scenes" className="no-print flex w-72 shrink-0 flex-col border-r border-line">
+          <nav aria-label="Scenes" className="no-print flex w-72 shrink-0 flex-col border-r border-line bg-surface">
             <div className="border-b border-line p-3">
               <TextInput aria-label="Title" value={title} onChange={(e) => commit({ ...history.value, title: e.target.value })} />
             </div>
             <ol className="flex-1 overflow-y-auto">
               {scenes.map((s, i) => (
-                <li key={s.sceneId} className={cx("group flex items-start gap-2 border-l-2 px-3 py-2 text-[12px]", active === s.sceneId ? "border-ink bg-sunken" : "border-transparent")}>
+                <li key={s.sceneId} className={cx("group flex items-start gap-2 border-l-2 px-3 py-2 text-[12px] transition-colors", active === s.sceneId ? "border-accent bg-accent-soft" : "border-transparent hover:bg-sunken/50")}>
                   <span className="w-6 shrink-0 text-right tabular-nums text-ink-faint">{i + 1}</span>
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setActive(s.sceneId)}>
                     <span className={cx("block truncate uppercase", active === s.sceneId ? "text-ink" : "text-ink-muted")}>{s.heading}</span>
@@ -221,9 +221,9 @@ function Editor({ initial, onReload }: { initial: ScriptDraft; onReload: () => v
             <div className="border-t border-line p-3"><Button size="sm" className="w-full" onClick={addScene}>Add scene after current</Button></div>
           </nav>
         )}
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="min-w-0 flex-1 overflow-y-auto px-4 py-6">
           {scene ? (
-            <div className="mx-auto max-w-[46rem] px-10 py-10 text-[13px] leading-[1.55]" style={{ fontFamily: "var(--font-script)" }}>
+            <div className="surface-card mx-auto max-w-[46rem] px-10 py-10 text-[13px] leading-[1.55]" style={{ fontFamily: "var(--font-script)" }}>
               <div className="mb-2 flex items-center gap-3">
                 <input
                   aria-label="Scene heading"
